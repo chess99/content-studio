@@ -154,6 +154,46 @@
         "template.md"
       ],
       "sha256": "941a3c5e92bfae030251f06b10b6b36b7b692d96f9b61e41e9712889f2d9d9bb"
+    },
+    "creative-director-methods": {
+      "repository": "https://github.com/smixs/creative-director-skill.git",
+      "ref": "main",
+      "commit": "ac06eb255371da35d1db0a146dbfcca8c8857543",
+      "subdirectory": "creative-director",
+      "destination": "vendor/smixs/creative-director",
+      "license": "CC-BY-4.0; attribution: Serge Shima, with Paul Deadcough",
+      "discovery": false,
+      "includePaths": [
+        "SKILL.md",
+        "references/insight-mining.md",
+        "references/methods-catalog.md",
+        "references/method-selection-matrix.md",
+        "references/storytelling-frameworks.md",
+        "references/idea-taxonomy.md"
+      ],
+      "extraFiles": {
+        "LICENSE": "UPSTREAM-LICENSE",
+        "README.md": "UPSTREAM-README.md"
+      },
+      "sha256": "13007583040a5c3025c2afb5e83cd9fc838728641b13b764947025f50c65631b"
+    },
+    "motion-creative-strategy": {
+      "repository": "https://github.com/motion-team/creative-strategy-skills.git",
+      "ref": "main",
+      "commit": "8e467a3547dcd2118e4d08fa58099553677d52ff",
+      "subdirectory": ".",
+      "destination": "vendor/motion-team/creative-strategy-skills",
+      "license": "MIT",
+      "discovery": false,
+      "entrypoint": "README.md",
+      "includePaths": [
+        "README.md",
+        "LICENSE",
+        "creative-strategy-engine",
+        "creative-mechanics",
+        "review-audit"
+      ],
+      "sha256": "61f34b435703692539be53eccf8723690f74f1192e8c10d603c6a891adce590a"
     }
   }
 }

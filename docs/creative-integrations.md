@@ -1,12 +1,13 @@
 # 创作能力集成
 
-核对日期：2026-10-26。此文记录生产工具的选型、维护边界和验证方式。上游精确版本与本地摘要见 `vendor/skills.json`。
+核对日期：2026-10-27。此文记录生产工具的选型、维护边界和验证方式。上游精确版本与本地摘要见 `vendor/skills.json`。
 
 ## 能力分工
 
 | 任务 | 本地入口 | 执行方式 |
 |---|---|---|
 | 选题转制作任务、跨形态组合 | `content-producer` | 根据读者目标选择已有工作流 |
+| 模糊需求、传播策略、概念与叙事设计 | `creative-direction` | 自研创意编排，按需调用行业方法与固定版本的上游参考 |
 | 长文与图片轮播 | `longform-workflow`、`image-post-workflow` | 保留现有研究、写作和图片质检链路 |
 | 信息图、机制图、知识漫画 | `visual-storytelling` | 自研编排，按需读取宝玉布局与叙事参考 |
 | 可追溯口播与数据知识视频 | `knowledge-video-workflow` | 现有 Remotion 工厂与配音、字幕管线 |
@@ -31,8 +32,23 @@
 | [video-shotcraft](https://github.com/Vincentwei1021/video-shotcraft) | Apache-2.0 的 124 张镜头卡、150 个变体、Remotion 参考实现与共享组件 | 按路径选入 vendor，保持上游字节原样；本地参考库检索，不安装上游工作台与发布器 |
 | [mg-styles-15](https://github.com/Vincentwei1021/mg-styles-15) | MIT 的 15 种风格提示词、共享提示词模板和审片标准 | 选入文字参考，沿用现有 HyperFrames 的 Canvas/GSAP 渲染，不复制 500 MB 级案例站 |
 | [video-talkcraft](https://github.com/Vincentwei1021/video-talkcraft)、[anything2explainer](https://github.com/Vincentwei1021/anything2explainer) | 口播语义拍、配音驱动画面、镜头质检；PolyForm Noncommercial 1.0.0，商业使用需作者事先授权 | 保留来源指引，本次未复制代码、卡片或模板，不作为生产依赖 |
+| [Serge Shima 的 creative-director-skill](https://github.com/smixs/creative-director-skill) | 问题与需求理解、创意生成方法、概念层次、叙事结构；CC BY 4.0 | 选择六份入口与方法文件并保留原 README、署名与许可；自研流程按需读取，不采用获奖阈值与固定数量循环 |
+| [Motion Creative Strategy Team](https://github.com/motion-team/creative-strategy-skills) | 受众情境与传播角度、创意构思、评论材料分析；MIT | 选择三个参考 skill；按当前任务适配，完整投放漏斗和营销服务不进入默认流程 |
+| [tvc-director](https://github.com/Ethanxwang/tvc-director) | 产品广告的 treatment、资产一致性和视频提示词流程 | 已读入口，未复制；绑定特定模型、固定产品出镜规则和多轮确认，与通用内容入口的范围不同 |
 
 模型名称不进入工作流契约。创作判断由当前 Agent 完成，交付工程记录真实工具版本、素材来源和渲染参数。
+
+## 创意策划与分层使用
+
+`creative-direction` 承接只有目标、感觉或参考的需求，形成观众情境、传播主张、证据、概念和可执行的叙事。已有概念可以从导演设计开始，已有分镜或单镜头修改直接进入制作。`content-producer` 负责交付组合，媒体工作流负责生产；选定方案向下传递，避免相互调用时重新策划。
+
+行业知识按用途组织为判断方法。问题定义借鉴 Design Council、IDEO.org 与 BetterBriefs；信息聚焦和记忆检查参考 Heath 兄弟；传播承诺与画面叙事参考 Ogilvy 的公开资料；叙事对照与广告执行参考 Duarte 和 Google ABCD。各来源、用途、范围与版权处理见 [方法来源](../skills/creative-direction/references/method-sources.md)。本地只保留简短概括与链接，不将书籍和课程正文搬入仓库。
+
+两个新增上游集合是方法参考。Serge Shima（与 Paul Deadcough 合作）的材料按 CC BY 4.0 保留署名及许可，本地任务适配写在自研 skill 中，原文未改。Motion 的材料保留 MIT 许可证。所有引入条目均关闭自动发现，避免同名角色和另一套流程抢占入口。
+
+参考集合的限制参与选型。上游获奖对标与自评分没有形成可验证的效果保证；案例库中的未核验链接、固定情绪等级、固定提案数量及长篇投放矩阵均未成为本地默认要求。受众解释区分证据与假设，评论分析兼看反例，传播目标也覆盖理解、共鸣与审美体验。
+
+完整正式视频默认独立审片，概念阶段与成片阶段分别判断。评审只给实际观察到的部分结论，记录版本与时间码；缺少工具时说明未验证范围。局部修改按影响范围复核，不重复整套创意流程。
 
 ## 源码与本地编排
 
@@ -90,3 +106,11 @@ python3 tools/sync_vendor_skills.py baoyu-infographic --locked
 - 浏览器验证参考检索和正文阅读；具体研究素材与样片均保存在内容库调研目录或外部临时目录。
 
 该技术样片无音轨，不代表声音质量或整套上游镜头已经验收。未对 Windows、所有 Remotion demo 或收费后端做实测。
+
+## 2026-10-27 验证
+
+- 新增创意策划及四个接入工作流通过 `quick_validate.py`，发现入口与全部 vendor 摘要通过检查。
+- 两个独立 Agent 完成三类前向任务：基于真实产品文档的模糊需求形成 44 秒视频方案；ZIP 知识内容形成机制讲解方案并区分示意与实测；已定稿字幕任务只修改指定字号。
+- 检查了实际方案中的主张与来源、媒介交接、用户参与负担及任务范围。测试交付位于外部临时目录，未加入默认品牌或正式内容资产。
+
+本次验证覆盖策划行为与层次分流，未渲染新成片、执行受众测试或验证传播效果。正式制作仍需成片审片。

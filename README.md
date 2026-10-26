@@ -6,6 +6,7 @@
 
 | 想完成的内容 | 入口 |
 |---|---|
+| 只有目标、题材或感觉，需要创意策划与视频方案 | [创意策划](skills/creative-direction/SKILL.md) |
 | 还没确定形式，或要同时做文章、图文和视频 | [内容制作](skills/content-producer/SKILL.md) |
 | 博客、公众号、深度长文 | [长文工作流](skills/longform-workflow/SKILL.md) |
 | 小红书、抖音图片轮播 | [图文工作流](skills/image-post-workflow/SKILL.md) |
@@ -15,6 +16,8 @@
 | 预览并创建公众号草稿 | [公众号发布](skills/wechat-publish/SKILL.md) |
 
 可以直接描述目标和提供材料，由 Agent 选择对应入口。单项修改沿用原有文件与工程。
+
+创作入口支持三种起点。只有需求时，由创意策划完成受众判断、传播主张和概念；已有概念时，细化叙事与导演设计；已有分镜或镜头要求时，直接制作。你可以从任一层开始，无需先学习专业术语。完整视频的独立审片检查实际成片与任务目标，评分用于定位问题。
 
 ## 工作区与内容
 
@@ -56,6 +59,7 @@ python3 tools/workspace_doctor.py --repair-links
 - 宝玉：信息图布局与漫画叙事参考。
 - human-writing：中文写作与改稿。
 - Vincent：124 张镜头卡与参考实现、15 套动效风格提示词，接入可搜索的本地参考库。
+- Serge Shima 与 Motion Creative Strategy Team：创意方法、受众与传播角度、概念构思参考，由本地创意策划按需调用。
 
 新增第三方源码由本地 workflow 按需读取，保持上游原样。许可与选型说明见 [创作能力集成](docs/creative-integrations.md)，精确 commit、内容摘要、额外许可证文件和本地补丁见 `vendor/skills.json`。
 

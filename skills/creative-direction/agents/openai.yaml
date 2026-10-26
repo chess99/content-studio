@@ -1,0 +1,4 @@
+interface:
+  display_name: "创意策划"
+  short_description: "从模糊需求形成传播主张、创意概念、叙事与可执行的视频方案"
+  default_prompt: "使用 $creative-direction 根据我的目标和材料完成创意策划，并衔接适合的制作工作流。"
