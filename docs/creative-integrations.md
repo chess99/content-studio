@@ -1,6 +1,6 @@
 # 创作能力集成
 
-核对日期：2026-10-23。此文记录生产工具的选型、维护边界和验证方式。上游精确版本与本地摘要见 `vendor/skills.json`。
+核对日期：2026-10-26。此文记录生产工具的选型、维护边界和验证方式。上游精确版本与本地摘要见 `vendor/skills.json`。
 
 ## 能力分工
 
@@ -11,6 +11,7 @@
 | 信息图、机制图、知识漫画 | `visual-storytelling` | 自研编排，按需读取宝玉布局与叙事参考 |
 | 可追溯口播与数据知识视频 | `knowledge-video-workflow` | 现有 Remotion 工厂与配音、字幕管线 |
 | 产品演示、自由动效、素材剪辑 | `motion-video-workflow` | HTML 视频、归藏组件工程或已有剪辑链路 |
+| 参考片学习、镜头与风格检索 | 动态视频的 `reference-study.md` | 抖音归档、本地参考库、关键点抽帧；与现有工程衔接 |
 | 公众号草稿 | `wechat-publish` | 保留现有明确授权边界 |
 
 视频编辑界面复用 HyperFrames。工作区负责稳定入口、外部资产路径、版本固定和成片检查；不维护另一套时间线编辑器。知识视频工厂继续承接结构化脚本与事实来源约束，已有项目无需迁移。
@@ -27,6 +28,9 @@
 | [Opus video recipes](https://github.com/bilaldemirerr/opus-video-recipes) | 可查看提示词、工程及成片的案例集合 | 用于检验可编辑代码视频路线；案例不进入正式 workflow 依赖 |
 | [Orbit](https://github.com/YvanKOB/orbit) | 原生录屏、光标与缩放编辑、录制接口 | 作为真实产品素材采集候选；未安装、未实测，不列为必需能力 |
 | [fal 模型接口](https://fal.ai/models/fal-ai/heygen/v3/video-agent/api) | 提供远程生成视频的服务接口 | 按项目按需使用；不绑定账户、不新增默认付费后端 |
+| [video-shotcraft](https://github.com/Vincentwei1021/video-shotcraft) | Apache-2.0 的 124 张镜头卡、150 个变体、Remotion 参考实现与共享组件 | 按路径选入 vendor，保持上游字节原样；本地参考库检索，不安装上游工作台与发布器 |
+| [mg-styles-15](https://github.com/Vincentwei1021/mg-styles-15) | MIT 的 15 种风格提示词、共享提示词模板和审片标准 | 选入文字参考，沿用现有 HyperFrames 的 Canvas/GSAP 渲染，不复制 500 MB 级案例站 |
+| [video-talkcraft](https://github.com/Vincentwei1021/video-talkcraft)、[anything2explainer](https://github.com/Vincentwei1021/anything2explainer) | 口播语义拍、配音驱动画面、镜头质检；PolyForm Noncommercial 1.0.0，商业使用需作者事先授权 | 保留来源指引，本次未复制代码、卡片或模板，不作为生产依赖 |
 
 模型名称不进入工作流契约。创作判断由当前 Agent 完成，交付工程记录真实工具版本、素材来源和渲染参数。
 
@@ -39,7 +43,17 @@
 - 本地补丁：只在确有必要时使用；`localPatches` 标明文件与原因，同步工具拒绝覆盖。
 - 云端服务与原生采集应用：通过素材或明确接口连接，不复制完整产品进入仓库。
 
-新增上游源码共七个 skill 单元。HyperFrames 四个目录保持兄弟目录布局，保留相互引用；其他可选扩展未安装，只有任务需要时再评估。
+HyperFrames 四个目录保持兄弟目录布局，保留相互引用；其他可选扩展未安装，只有任务需要时再评估。
+
+## 镜头参考与制作入口
+
+`video.mjs library` 为人和 Agent 提供同一份索引。浏览器支持目的搜索、类别过滤、排版后的参考正文与原作链接；命令行提供 `list --json` 和 `show`。参考页只读、只监听本机，无额外编辑状态与复制维护的镜头文案。正文中的 HTML 与可执行链接按惰性文字处理。
+
+镜头库提供可复用的运动关系、时值和实现；影片仍从内容与真实素材设计。新建 HTML 工程支持 `--runtime canvas`，通过 HyperFrames 原生 `hf-seek` 驱动 `renderAt(t)`，继续使用同一编辑器。原有时间线与 Remotion 工程沿用各自链路。
+
+`cues.json` 将画面动作与声音落点放在同一张秒级时间表里。`media_review.py --cues` 在均匀抽帧外增加落点及前后画面，并在报告中保留对应关系。工具不自动评判剪辑质量、字级同步或听感；验收继续依赖播放与具体时间码证据。
+
+`video-shotcraft` 的示例页面截图与音频未选入，依赖纹理的镜头需替换为当前产品素材。保留了参考实现所需的共享组件与布局 JSON，不能将示意页面和数据直接当作产品事实。上游 `SKILL.md` 为审计入口，默认流程由本地 workflow 定义。
 
 ## 维护与验证
 
@@ -54,7 +68,9 @@ python3 tools/sync_vendor_skills.py baoyu-infographic --locked
 
 源码更新后运行本地测试、相应上游测试与真实样片验证，再检查 diff 和摘要并提交。图片创作参考的结构校验不代表具体生图质量，图片交付仍需逐字和视觉检查。
 
-## 本轮验收
+`includePaths` 是相对 `subdirectory` 的文件或目录白名单，选入内容保留原有路径与字节；不支持通配符、路径重叠和软链。同步使用 Git 部分获取和稀疏检出，更新仍检查本地摘要并支持事务回滚。无 `SKILL.md` 的参考集合用 `entrypoint` 指定真实入口，同时设置 `discovery: false`。新增目录需显式加入清单，防止上游增加大文件后意外进入 vendor。
+
+## 2026-10-23 验收
 
 2026-10-23，在 macOS 上完成以下验证：
 
@@ -65,3 +81,12 @@ python3 tools/sync_vendor_skills.py baoyu-infographic --locked
 - HyperFrames 编辑预览中能加载正确工程、显示画面和音轨时间线，并播放至片尾。
 
 测试样片和报告保存在外部临时目录，未进入仓库。本轮未对 Windows、付费素材服务或图片生成后端做实测；音轨存在性已验证，听感保留为人工验收项。
+
+## 2026-10-26 验证
+
+- 两个新增上游集合可按精确 commit 同步，所有 vendor 摘要和工作区入口通过检查。
+- 工作区工具与视频 app 回归覆盖按路径同步、缺文件时保留旧版本、路径与软链边界、语义和变体搜索、参考正文安全排版、只读服务和关键点时序校验。
+- Canvas 起步工程在 macOS 实际导出 1280×720、30 fps、6 秒 H.264 视频；检查并移除了等待 GSAP 子时间线的告警。关键点审片生成了可打开的联系表。
+- 浏览器验证参考检索和正文阅读；具体研究素材与样片均保存在内容库调研目录或外部临时目录。
+
+该技术样片无音轨，不代表声音质量或整套上游镜头已经验收。未对 Windows、所有 Remotion demo 或收费后端做实测。

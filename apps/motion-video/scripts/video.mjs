@@ -36,12 +36,14 @@ export function dimensions(width, height, duration) {
   }
   if (!Number.isFinite(duration) || duration < 1 || duration > 600) throw new Error('时长须为 1–600 秒。');
 }
-export function initialize(project, {width = 1920, height = 1080, duration = 6} = {}) {
+export function initialize(project, {width = 1920, height = 1080, duration = 6, runtime = 'timeline'} = {}) {
   project = externalPath(project);
   dimensions(width, height, duration);
+  if (!['timeline', 'canvas'].includes(runtime)) throw new Error('runtime 须为 timeline 或 canvas。');
   if (existsSync(project)) throw new Error('目录已存在；请使用新目录，已有工程直接编辑。');
   if (!existsSync(GSAP)) throw new Error('请先在 apps/motion-video 运行 npm ci。');
   const values = {WIDTH: width, HEIGHT: height, DURATION: duration,
+    NO_TIMELINE: runtime === 'canvas' ? 'data-no-timeline' : '',
     FONT: Math.round(Math.min(width, height) * 0.095), ORB: Math.round(Math.min(width, height) * 0.38),
     TRAVEL: Math.round(Math.min(width, height) * 0.1)};
   const template = name => readFileSync(join(APP, 'assets', name), 'utf8').replace(/\{\{(\w+)\}\}/g, (_, key) => values[key]);
@@ -50,10 +52,14 @@ export function initialize(project, {width = 1920, height = 1080, duration = 6} 
   copyFileSync(join(APP, 'node_modules/gsap/README.md'), join(project, 'assets/GSAP-README.md'));
   writeFileSync(join(project, 'index.html'), template('index.html'));
   mkdirSync(join(project, 'compositions'));
-  writeFileSync(join(project, 'compositions/study.html'), template('study.html'));
+  writeFileSync(join(project, 'compositions/study.html'), template(runtime === 'canvas' ? 'canvas.html' : 'study.html'));
+  writeFileSync(join(project, 'cues.json'), JSON.stringify({schemaVersion: 1, fps: 30, events: [
+    {id:'opening', t:0}, {id:'focus', t:Number((duration * 0.6).toFixed(3))},
+    {id:'end', t:Number((duration - 1 / 30).toFixed(3))},
+  ]}, null, 2) + '\n');
   writeFileSync(join(project, 'project.json'), JSON.stringify({schemaVersion: 1, engine: 'hyperframes',
     engineVersion: JSON.parse(readFileSync(join(APP, 'package.json'))).dependencies['hyperframes'],
-    width, height, duration, fps: 30, purpose: 'technical-sample'}, null, 2) + '\n');
+    width, height, duration, fps: 30, runtime, purpose: 'technical-sample'}, null, 2) + '\n');
   return project;
 }
 function run(command, args, options = {}) {
@@ -73,20 +79,24 @@ function hf(command, project, args = []) {
     env: {...process.env, PWD: project, HYPERFRAMES_NO_TELEMETRY: '1', DO_NOT_TRACK: '1'}});
 }
 export function main(argv = process.argv.slice(2)) {
+  if (argv[0] === 'library') {
+    run(process.execPath, [join(APP, 'scripts/library.mjs'), ...argv.slice(1)]);
+    return;
+  }
   const separator = argv.indexOf('--');
   const extra = separator < 0 ? [] : argv.slice(separator + 1);
   const {values, positionals} = parseArgs({args: separator < 0 ? argv : argv.slice(0, separator), allowPositionals: true,
     options: {'project-dir': {type: 'string'}, width: {type: 'string'}, height: {type: 'string'},
-      duration: {type: 'string'}, output: {type: 'string'}, quality: {type: 'string', default: 'draft'}, help: {type: 'boolean'}}});
+      duration: {type: 'string'}, runtime: {type: 'string', default: 'timeline'}, output: {type: 'string'}, quality: {type: 'string', default: 'draft'}, help: {type: 'boolean'}}});
   const [command] = positionals;
   if (values.help || !command) {
-    console.log('video.mjs init|lint|check|snapshot|preview|render|info|timeline --project-dir <绝对路径>\ninit: --width 1920 --height 1080 --duration 6\nrender: --output <绝对路径.mp4> --quality draft|delivery\n检查和预览的上游参数放在 -- 后，例如 snapshot --at 0,2,4');
+    console.log('video.mjs init|lint|check|snapshot|preview|render|info|timeline --project-dir <绝对路径>\ninit: --width 1920 --height 1080 --duration 6 --runtime timeline|canvas\nrender: --output <绝对路径.mp4> --quality draft|delivery\nvideo.mjs library serve|list|show（不需要工程目录）\n检查和预览的上游参数放在 -- 后，例如 snapshot --at 0,2,4');
     return;
   }
   if (positionals.length !== 1) throw new Error('只接受一个子命令。');
   const project = externalPath(values['project-dir']);
   if (command === 'init') {
-    console.log(initialize(project, {width: Number(values.width ?? 1920), height: Number(values.height ?? 1080), duration: Number(values.duration ?? 6)}));
+    console.log(initialize(project, {width: Number(values.width ?? 1920), height: Number(values.height ?? 1080), duration: Number(values.duration ?? 6), runtime: values.runtime}));
     return;
   }
   if (!existsSync(join(project, 'index.html'))) throw new Error('项目缺少 index.html。');

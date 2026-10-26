@@ -9,7 +9,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 import sync_vendor_skills as vendor
 from workspace_doctor import check_link
-from media_review import assess, sample_times
+from media_review import assess, sample_times, cue_samples
 
 
 class VendorTests(unittest.TestCase):
@@ -108,6 +108,62 @@ class VendorTests(unittest.TestCase):
         vendor.copy_source(checkout, source, self.root / 'copied', {'extraFiles': {'LICENSE': 'UPSTREAM-LICENSE'}})
         self.assertEqual((self.root / 'copied/UPSTREAM-LICENSE').read_text(), 'license')
 
+    def test_selected_reference_preserves_bytes_and_excludes_media(self):
+        checkout = self.root / 'checkout'
+        (checkout / 'prompts').mkdir(parents=True)
+        (checkout / 'README.md').write_bytes(b'upstream entry\r\n')
+        (checkout / 'LICENSE').write_text('license')
+        (checkout / 'prompts/line.md').write_text('a useful reference')
+        (checkout / 'video.mp4').write_bytes(b'large unselected artifact')
+        config = {'includePaths': ['README.md', 'LICENSE', 'prompts'], 'entrypoint': 'README.md'}
+        staged = self.root / 'selected'
+        vendor.copy_source(checkout, checkout, staged, config)
+        self.assertEqual((staged / 'README.md').read_bytes(), b'upstream entry\r\n')
+        self.assertEqual((staged / 'prompts/line.md').read_text(), 'a useful reference')
+        self.assertFalse((staged / 'video.mp4').exists())
+        for paths in (['../outside'], ['/tmp'], ['prompts', 'prompts/line.md'], ['.git'], []):
+            with self.assertRaises(ValueError):
+                vendor.copy_source(checkout, checkout, self.root / 'invalid', {**config, 'includePaths': paths})
+        (checkout / 'linked').symlink_to(checkout / 'prompts', target_is_directory=True)
+        with self.assertRaises(ValueError):
+            vendor.copy_source(checkout, checkout, self.root / 'linked-copy',
+                               {'includePaths': ['README.md', 'linked/line.md'], 'entrypoint': 'README.md'})
+        self.assertFalse((self.root / 'linked-copy').exists())
+
+    def test_reference_selection_survives_locked_sync_and_missing_file(self):
+        upstream = self.root / 'upstream'
+        upstream.mkdir()
+        def git(*args):
+            return vendor.run('git', '-C', str(upstream), *args)
+        git('init', '-q', '-b', 'main')
+        git('config', 'user.email', 'test@example.invalid')
+        git('config', 'user.name', 'Fixture')
+        (upstream / 'README.md').write_text('reference')
+        (upstream / 'LICENSE').write_text('license')
+        (upstream / 'unselected.mp4').write_bytes(b'not copied')
+        git('add', '.')
+        git('commit', '-qm', 'reference')
+        commit = git('rev-parse', 'HEAD')
+        manifest = self.root / 'vendor/skills.json'
+        manifest.parent.mkdir()
+        config = {'repository': str(upstream), 'ref': 'main', 'commit': commit, 'subdirectory': '.',
+                  'destination': 'vendor/reference', 'license': 'MIT', 'discovery': False,
+                  'entrypoint': 'README.md', 'includePaths': ['README.md', 'LICENSE']}
+        manifest.write_text(json.dumps({'version': 1, 'skills': {'reference': config}}))
+        with patch.object(vendor, 'MANIFEST', manifest):
+            vendor.sync(['reference'], None, locked=True)
+            self.assertFalse((self.root / 'vendor/reference/unselected.mp4').exists())
+            saved = vendor.load_manifest()
+            vendor.verify('reference', saved['skills']['reference'])
+            (upstream / 'README.md').unlink()
+            git('add', '.')
+            git('commit', '-qm', 'remove required file')
+            before = manifest.read_bytes()
+            with self.assertRaises(FileNotFoundError):
+                vendor.sync(['reference'], None)
+            self.assertEqual(manifest.read_bytes(), before)
+            self.assertEqual((self.root / 'vendor/reference/README.md').read_text(), 'reference')
+
 
 class DiscoveryTests(unittest.TestCase):
     def test_repairs_newline_target_without_replacing_real_directory(self):
@@ -142,6 +198,20 @@ class MediaTests(unittest.TestCase):
         self.assertEqual(times[0], 0)
         self.assertLess(times[-1], 6)
         self.assertEqual(len(set(times)), 12)
+
+    def test_cue_sampling_covers_hits_and_rejects_invalid_timing(self):
+        cues = {'schemaVersion': 1, 'fps': 30, 'events': [
+            {'id': 'open', 't': 0}, {'id': 'hit', 't': 1}, {'id': 'end', 't': 1.99}]}
+        result = cue_samples(cues, 2, 30)
+        self.assertEqual(result[0]['samples'][0], 0)
+        self.assertEqual(result[1]['samples'], [0.966667, 1, 1.033333])
+        self.assertLess(max(result[2]['samples']), 2)
+        for events in ([{'id':'x', 't':float('nan')}], [{'id':'x', 't':-1}], [{'id':'x', 't':2}],
+                       [{'id':'x', 't':True}], [{'id':'x','t':1},{'id':'x','t':1.2}], []):
+            with self.assertRaises(ValueError):
+                cue_samples({**cues, 'events': events}, 2, 30)
+        with self.assertRaises(ValueError):
+            cue_samples({**cues, 'fps':24}, 2, 30)
 
 
 if __name__ == '__main__':

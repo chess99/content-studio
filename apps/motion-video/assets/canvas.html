@@ -1,0 +1,43 @@
+<template>
+<style>
+  #canvas-root {position:absolute;inset:0;overflow:hidden;background:#efeee6;}
+  #drawing {display:block;width:100%;height:100%;}
+</style>
+<div id="canvas-root" data-composition-id="study" data-no-timeline data-start="0" data-duration="{{DURATION}}" data-width="{{WIDTH}}" data-height="{{HEIGHT}}">
+  <canvas id="drawing" class="clip" data-start="0" data-duration="{{DURATION}}" data-track-index="1" data-track-kind="graphics" width="{{WIDTH}}" height="{{HEIGHT}}"></canvas>
+</div>
+<script>
+(() => {
+  const canvas=document.getElementById('drawing'), ctx=canvas.getContext('2d');
+  const width={{WIDTH}}, height={{HEIGHT}}, duration={{DURATION}};
+  const ease=x=>1-Math.pow(1-Math.max(0,Math.min(1,x)),3);
+  // Every state comes from t. Seeking backwards or out of order gives the same frame.
+  function renderAt(t) {
+    const p=Math.max(0,Math.min(1,t/duration));
+    const short=Math.min(width,height), portrait=height>width;
+    const x1=width*(portrait?.25:.18),x2=width*(portrait?.75:.82);
+    const y1=height*.57,y2=height*(portrait?.72:.57);
+    const progress=ease(p/.6), x=x1+(x2-x1)*progress, y=y1+(y2-y1)*progress;
+    ctx.clearRect(0,0,width,height);ctx.fillStyle='#efeee6';ctx.fillRect(0,0,width,height);
+    ctx.fillStyle='#304735';ctx.font=`500 ${short*.032}px -apple-system, "PingFang SC", sans-serif`;
+    ctx.fillText('MOTION STUDY',width*.1,height*.14);
+    ctx.fillStyle='#202c25';ctx.font=`600 ${short*.075}px -apple-system, "PingFang SC", sans-serif`;
+    ctx.fillText('沿着变化',width*.1,height*.29);ctx.fillText('看见联系',width*.1,height*.29+short*.095);
+    ctx.lineWidth=short*.004;ctx.strokeStyle='#c4cdbd';ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+    ctx.strokeStyle='#3b6746';ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x,y);ctx.stroke();
+    for(let i=0;i<3;i++) {
+      const f=i/2,px=x1+(x2-x1)*f,py=y1+(y2-y1)*f;
+      ctx.fillStyle=progress>=f?'#3b6746':'#c4cdbd';ctx.beginPath();ctx.arc(px,py,short*.012,0,Math.PI*2);ctx.fill();
+    }
+    const radius=short*(.022+.014*ease((p-.6)/.2));
+    ctx.fillStyle='#d2e69c';ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#3b6746';ctx.lineWidth=short*.003;ctx.stroke();
+  }
+  window.renderAt=renderAt;
+  window.addEventListener('hf-seek', e=>renderAt(e.detail.time));
+  window.__hf=window.__hf||{};window.__hf.buildReady=window.__hf.buildReady||{};
+  window.__hf.buildReady.study=document.fonts.ready.then(()=>renderAt(0));
+  renderAt(0);
+})();
+</script>
+</template>

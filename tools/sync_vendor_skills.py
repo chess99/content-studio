@@ -60,8 +60,33 @@ def tree_digest(path: Path) -> str:
 
 
 def copy_source(checkout: Path, source: Path, staged: Path, config: dict[str, Any]) -> None:
-    tree_digest(source)  # Check symlinks before copytree can follow them.
-    shutil.copytree(source, staged, ignore=shutil.ignore_patterns(".git", "__pycache__", "*.pyc", "node_modules"))
+    validate_selection(config)
+    includes = config.get("includePaths")
+    if includes is None:
+        tree_digest(source)  # Check symlinks before copytree can follow them.
+        shutil.copytree(source, staged, ignore=shutil.ignore_patterns(".git", "__pycache__", "*.pyc", "node_modules"))
+    else:
+        # Copy exact upstream paths, preserving their layout and bytes. Unselected
+        # videos, application installers and generated artifacts stay upstream.
+        for relative in includes:
+            origin = source / relative
+            cursor = origin
+            while cursor != source:
+                if cursor.is_symlink():
+                    raise ValueError(f"symlink in selected source: {relative}")
+                cursor = cursor.parent
+            if not origin.exists():
+                raise FileNotFoundError(f"missing selected source: {relative}")
+            if origin.is_dir():
+                tree_digest(origin)
+        staged.mkdir()
+        for relative in includes:
+            origin, target = source / relative, staged / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if origin.is_dir():
+                shutil.copytree(origin, target, ignore=shutil.ignore_patterns(".git", "__pycache__", "*.pyc", "node_modules"))
+            else:
+                shutil.copy2(origin, target)
     for src, dst in config.get("extraFiles", {}).items():
         src_path, dst_path = Path(src), Path(dst)
         if any(p.is_absolute() or ".." in p.parts for p in (src_path, dst_path)):
@@ -76,6 +101,28 @@ def copy_source(checkout: Path, source: Path, staged: Path, config: dict[str, An
         shutil.copy2(origin, target)
 
 
+def validate_selection(config: dict[str, Any]) -> None:
+    entrypoint = config.get("entrypoint", "SKILL.md")
+    includes = config.get("includePaths")
+    paths = [entrypoint]
+    if includes is not None:
+        if not isinstance(includes, list) or not includes:
+            raise ValueError("includePaths must be a nonempty list")
+        paths += includes
+    for value in paths:
+        if (not isinstance(value, str) or not value or value.startswith("/")
+                or not re.fullmatch(r"[\w./-]+", value) or ".." in Path(value).parts
+                or Path(value) == Path(".") or any(p in {".git", "node_modules", "__pycache__"} for p in Path(value).parts)):
+            raise ValueError(f"unsafe selected path: {value}")
+    if includes is not None:
+        selected = [Path(p) for p in includes]
+        for i, path in enumerate(selected):
+            if any(path == other or path in other.parents or other in path.parents for other in selected[i + 1:]):
+                raise ValueError("includePaths overlap")
+        if not any(Path(entrypoint) == p or p in Path(entrypoint).parents for p in selected):
+            raise ValueError("entrypoint must be selected by includePaths")
+
+
 def validate_config(name: str, config: dict[str, Any]) -> None:
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", name):
         raise ValueError(f"invalid skill name: {name}")
@@ -84,13 +131,17 @@ def validate_config(name: str, config: dict[str, Any]) -> None:
         raise ValueError(f"missing pinned commit for {name}")
     if not config.get("license"):
         raise ValueError(f"missing license for {name}")
+    validate_selection(config)
+    if config.get('entrypoint', 'SKILL.md') != 'SKILL.md' and config.get('discovery', True):
+        raise ValueError('reference-only entries require discovery: false')
 
 
 def verify(name: str, config: dict[str, Any]) -> None:
     validate_config(name, config)
     destination = repo_path(config["destination"])
-    if not (destination / "SKILL.md").is_file():
-        raise ValueError(f"missing SKILL.md for {name}")
+    entrypoint = config.get("entrypoint", "SKILL.md")
+    if not (destination / entrypoint).is_file():
+        raise ValueError(f"missing {entrypoint} for {name}")
     expected = config.get("sha256")
     if not expected or tree_digest(destination) != expected:
         raise ValueError(f"vendor content changed or unrecorded: {name}")
@@ -123,14 +174,24 @@ def stage_skill(
         raise ValueError(f"unsafe upstream subdirectory for {name}: {source_relative}")
 
     destination = repo_path(str(config["destination"]))
-    checkout_key = hashlib.sha256(f"{repository}\0{ref}".encode()).hexdigest()[:16]
+    selection = json.dumps([str(source_relative), config.get("includePaths"), config.get("extraFiles")], sort_keys=True) if config.get("includePaths") else ""
+    checkout_key = hashlib.sha256(f"{repository}\0{ref}\0{selection}".encode()).hexdigest()[:16]
     checkout = staging_root / f"repo-{checkout_key}"
     staged = staging_root / f"{name}-content"
 
     if not checkout.exists():
         run("git", "init", "--quiet", str(checkout))
         run("git", "-C", str(checkout), "remote", "add", "origin", repository)
-        run("git", "-C", str(checkout), "fetch", "--depth", "1", "origin", ref)
+        fetch = ["git", "-C", str(checkout), "fetch", "--depth", "1"]
+        if config.get("includePaths"):
+            fetch.append("--filter=blob:none")
+            run("git", "-C", str(checkout), "config", "remote.origin.promisor", "true")
+            run("git", "-C", str(checkout), "config", "remote.origin.partialclonefilter", "blob:none")
+        run(*fetch, "origin", ref)
+        if config.get("includePaths"):
+            patterns = ["/" + (source_relative / p).as_posix() for p in config["includePaths"]]
+            patterns += ["/" + p for p in config.get("extraFiles", {})]
+            run("git", "-C", str(checkout), "sparse-checkout", "set", "--no-cone", "--", *patterns)
         run("git", "-C", str(checkout), "checkout", "--quiet", "--detach", "FETCH_HEAD")
     commit = run("git", "-C", str(checkout), "rev-parse", "HEAD")
 
@@ -139,8 +200,9 @@ def stage_skill(
         source.relative_to(checkout.resolve())
     except ValueError as error:
         raise ValueError(f"upstream subdirectory escapes checkout for {name}") from error
-    if not (source / "SKILL.md").is_file():
-        raise FileNotFoundError(f"{name} does not contain SKILL.md at {source_relative}")
+    entrypoint = config.get("entrypoint", "SKILL.md")
+    if not (source / entrypoint).is_file():
+        raise FileNotFoundError(f"{name} does not contain {entrypoint} at {source_relative}")
 
     copy_source(checkout, source, staged, config)
     return staged, destination, commit, ref

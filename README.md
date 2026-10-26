@@ -55,6 +55,7 @@ python3 tools/workspace_doctor.py --repair-links
 - HyperFrames：HTML 视频、时间线编辑、渲染与技术检查。
 - 宝玉：信息图布局与漫画叙事参考。
 - human-writing：中文写作与改稿。
+- Vincent：124 张镜头卡与参考实现、15 套动效风格提示词，接入可搜索的本地参考库。
 
 新增第三方源码由本地 workflow 按需读取，保持上游原样。许可与选型说明见 [创作能力集成](docs/creative-integrations.md)，精确 commit、内容摘要、额外许可证文件和本地补丁见 `vendor/skills.json`。
 
@@ -69,6 +70,7 @@ python3 tools/sync_vendor_skills.py hyperframes --locked
 ## 常用工具
 
 - `tools/media_review.py`：媒体参数检查、带时间码的联系表，输出到指定外部目录。
+- `node apps/motion-video/scripts/video.mjs library serve`：打开镜头与风格参考库；Agent 可通过 `library list --query "搜索" --json` 检索同一批参考。
 - `tools/transcribe_video.py`：通过 FFmpeg 和 whisper.cpp 转录本地音视频。
 - `chatgpt-imagegen`：供缺少原生生图能力的环境使用的兼容入口；有原生工具时优先使用原生能力。
 - `douyin-download`：通过 `uv run tools/douyin_download.py single "<作品链接>" -o "<素材目录>"` 下载公开普通视频与静态图集，无需导出登录 Cookie；支持重复运行校验与图集缺失文件续下。

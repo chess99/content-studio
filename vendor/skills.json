@@ -106,6 +106,54 @@
         "LICENSE": "UPSTREAM-LICENSE"
       },
       "sha256": "ad0eb5d3c9f55197c6b62ba2ebe57641559abd902318acd35d6bc979bf6bd8df"
+    },
+    "video-shotcraft": {
+      "repository": "https://github.com/Vincentwei1021/video-shotcraft.git",
+      "ref": "main",
+      "commit": "43bd349a136651865ecfa6ea1cf012f6e957d304",
+      "subdirectory": ".",
+      "destination": "vendor/Vincentwei1021/video-shotcraft",
+      "license": "Apache-2.0; audio and Remotion have separate terms",
+      "discovery": false,
+      "includePaths": [
+        "LICENSE",
+        "SKILL.md",
+        "references",
+        "gallery/api/library.json",
+        "assets/lib",
+        "demos/README.md",
+        "demos/opening",
+        "demos/camera",
+        "demos/transition",
+        "demos/typography",
+        "demos/ui-entrance",
+        "demos/interaction",
+        "demos/data",
+        "demos/effects",
+        "demos/rhythm",
+        "demos/outro",
+        "demos/_fixtures",
+        "demos/_textures/live-layout.json"
+      ],
+      "sha256": "1cb135808e747e43f80ffb04aff50dd5f4d9cc69c51b3139fccf0305c22edc56"
+    },
+    "mg-styles-15": {
+      "repository": "https://github.com/Vincentwei1021/mg-styles-15.git",
+      "ref": "main",
+      "commit": "49052d80bfaf9fa8412cc9710530e5e95a3b8d8c",
+      "subdirectory": ".",
+      "destination": "vendor/Vincentwei1021/mg-styles-15",
+      "license": "MIT",
+      "discovery": false,
+      "entrypoint": "README.zh-CN.md",
+      "includePaths": [
+        "LICENSE",
+        "README.zh-CN.md",
+        "prompts",
+        "rubric.md",
+        "template.md"
+      ],
+      "sha256": "941a3c5e92bfae030251f06b10b6b36b7b692d96f9b61e41e9712889f2d9d9bb"
     }
   }
 }

@@ -33,9 +33,21 @@ test('initializer preserves existing project and produces self-contained seekabl
     assert.ok(before.includes('data-height="1920"'));
     assert.ok(!before.includes('{{'));
     assert.ok(existsSync(join(project, 'assets/GSAP-README.md')));
+    assert.equal(JSON.parse(readFileSync(join(project, 'cues.json'))).events[0].t,0);
     assert.throws(() => initialize(project));
     assert.equal(readFileSync(join(project, 'index.html'), 'utf8'), before);
     assert.throws(() => main(['publish','--project-dir',project]));
     assert.throws(() => main(['render','--project-dir',project,'--output',join(project,'out.mp4'),'--quality','unknown']));
   } finally { rmSync(temp, {recursive:true, force:true}); }
+});
+test('canvas initializer uses the existing seek protocol and preserves chosen dimensions',()=>{
+  const temp=mkdtempSync(join(tmpdir(),'motion-canvas-'));
+  try{
+    const project=join(temp,'canvas');initialize(project,{width:720,height:1280,duration:3,runtime:'canvas'});
+    const source=readFileSync(join(project,'compositions/study.html'),'utf8');
+    assert.ok(source.includes('width="720" height="1280"'));
+    assert.ok(source.includes("'hf-seek'"));assert.ok(!source.includes('{{'));
+    assert.equal(JSON.parse(readFileSync(join(project,'project.json'))).runtime,'canvas');
+    assert.throws(()=>initialize(join(temp,'invalid'),{runtime:'unknown'}));
+  }finally{rmSync(temp,{recursive:true,force:true});}
 });

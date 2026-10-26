@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+from fractions import Fraction
 from pathlib import Path
 import subprocess
 import tempfile
@@ -79,8 +80,37 @@ def timestamp_ppm(second: float, path: Path) -> None:
     path.write_bytes(f'P6\n{width} {height}\n255\n'.encode() + pixels)
 
 
-def contact_sheet(video: Path, output: Path, duration: float, count: int) -> list[float]:
-    times = sample_times(duration, count)
+def cue_samples(cues: dict, duration: float, fps: float) -> list[dict]:
+    """Validate a shared cue sheet and sample either side of each intended hit."""
+    if cues.get('schemaVersion') != 1:
+        raise ValueError('cues.schemaVersion 须为 1')
+    declared_fps = cues.get('fps', fps)
+    if (isinstance(declared_fps, bool) or not isinstance(declared_fps, (float, int))
+            or not math.isfinite(declared_fps) or declared_fps <= 0 or abs(declared_fps - fps) > 0.01):
+        raise ValueError('cues.fps 与视频帧率不一致')
+    events = cues.get('events')
+    if not isinstance(events, list) or not 1 <= len(events) <= 60:
+        raise ValueError('cues.events 须含 1–60 个关键点；长片可按段检查')
+    result, ids = [], set()
+    end = max(0, duration - 1 / fps)
+    for event in events:
+        if not isinstance(event, dict):
+            raise ValueError('关键点须为对象')
+        name, second = event.get('id'), event.get('t')
+        if not isinstance(name, str) or not name.strip() or name in ids:
+            raise ValueError('关键点 id 须为非空且唯一的字符串')
+        if (isinstance(second, bool) or not isinstance(second, (int, float))
+                or not math.isfinite(second) or not 0 <= second < duration):
+            raise ValueError(f'关键点 {name} 超出视频时长或时间无效')
+        ids.add(name)
+        result.append({'id': name, 't': second,
+                       'samples': [round(max(0, min(end, second + offset / fps)), 6) for offset in (-1, 0, 1)]})
+    return result
+
+
+def contact_sheet(video: Path, output: Path, duration: float, count: int,
+                  times: list[float] | None = None) -> list[float]:
+    times = sample_times(duration, count) if times is None else times
     with tempfile.TemporaryDirectory(prefix='content-studio-frames-') as folder:
         temporary = Path(folder)
         for i, second in enumerate(times):
@@ -93,7 +123,7 @@ def contact_sheet(video: Path, output: Path, duration: float, count: int) -> lis
                  '-i', str(label), '-filter_complex', vf, '-map', '[out]', '-frames:v', '1',
                  str(temporary / f'{i:03}.png')])
         run(['ffmpeg', '-v', 'error', '-nostdin', '-framerate', '1', '-i', str(temporary / '%03d.png'),
-             '-vf', f'tile=3x{math.ceil(count / 3)}', '-frames:v', '1', str(output)])
+             '-vf', f'tile=3x{math.ceil(len(times) / 3)}', '-frames:v', '1', str(output)])
     return times
 
 
@@ -104,13 +134,31 @@ def review(video: Path, output: Path, **kwargs) -> dict:
     if output.exists():
         raise ValueError('输出目录已存在，请使用新目录保留上次检查')
     count = kwargs.pop('count', 12)
+    cues_path = kwargs.pop('cues_path', None)
     metadata = probe(video)
     report = assess(metadata, **kwargs)
+    times = None
+    if cues_path is not None:
+        if report.get('duration', 0) <= 0:
+            raise ValueError('无法为缺少有效时长的视频检查关键点')
+        try:
+            fps = float(Fraction(report['frameRate']))
+            if not math.isfinite(fps) or fps <= 0:
+                raise ValueError()
+        except (ValueError, ZeroDivisionError, TypeError):
+            raise ValueError('无法读取有效视频帧率') from None
+        cues = json.loads(Path(cues_path).read_text(encoding='utf-8'))
+        if not isinstance(cues, dict):
+            raise ValueError('cues 文件须为 JSON 对象')
+        report['cueSamples'] = cue_samples(cues, report['duration'], fps)
+        report['cueSource'] = str(Path(cues_path).resolve())
+        times = sorted(set(sample_times(report['duration'], count)
+                           + [t for event in report['cueSamples'] for t in event['samples']]))
     output.mkdir(parents=True)
     (output / 'probe.json').write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + '\n')
     if report.get('duration', 0) > 0:
         try:
-            report['samples'] = contact_sheet(video, output / 'contact-sheet.png', report['duration'], count)
+            report['samples'] = contact_sheet(video, output / 'contact-sheet.png', report['duration'], count, times)
         except RuntimeError as error:
             report['ok'] = False
             report['errors'].append(f'抽帧失败：{error}')
@@ -126,6 +174,7 @@ def main() -> int:
     parser.add_argument('--expect-duration', type=float)
     parser.add_argument('--expect-size', help='例如 1920x1080')
     parser.add_argument('--require-audio', action='store_true')
+    parser.add_argument('--cues', type=Path, help='共享关键点 JSON；额外抽取动作前、落点及动作后画面')
     parser.add_argument('--samples', type=int, default=12, choices=range(3, 31))
     args = parser.parse_args()
     size = None
@@ -139,7 +188,7 @@ def main() -> int:
     if args.expect_duration is not None and (not math.isfinite(args.expect_duration) or args.expect_duration <= 0):
         parser.error('--expect-duration 须为正数')
     report = review(args.video, args.output_dir, expected_duration=args.expect_duration,
-                    expected_size=size, require_audio=args.require_audio, count=args.samples)
+                    expected_size=size, require_audio=args.require_audio, count=args.samples, cues_path=args.cues)
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0 if report['ok'] else 1
 

@@ -2,6 +2,10 @@
 
 使用 `apps/motion-video` 固定版本的 HyperFrames。先读该 app 的 README；全部命令显式传入外部 `--project-dir`。运行时只安装一次，工程保存可编辑 HTML 和本地资源。
 
+DOM 组件与排版用默认 timeline 起步工程；自由绘制、线稿或粒子画面可在初始化时加 `--runtime canvas`。Canvas 工程通过 `hf-seek` 调用 `renderAt(t)`，与现有编辑预览和渲染共用同一引擎。子合成 host 与根节点设置 `data-no-timeline`，避免等待不存在的 GSAP 时间线。异步字体、图片和网格准备通过 `window.__hf.buildReady` 登记；异步逐帧绘制在事件回调内立即调用 `e.detail.waitUntil(promise)`。
+
+初始化生成的 `cues.json` 是技术样片的关键点，制作时用真实动作和声音位置替换。风格选择与参考检索见 [从参考片到镜头](reference-study.md)。
+
 ## 按需阅读上游
 
 根目录：`vendor/heygen-com/hyperframes/`。
