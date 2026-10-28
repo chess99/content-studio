@@ -79,6 +79,8 @@ IMAGE_POST_DIR = TOPIC_DIR/image-post/
 
 ## 工作流程
 
+文案进入图片前，读取 [直接表达与必要限定](../content-producer/references/direct-expression.md)，检查标题、图内文字与配文。真实冲突和主观钩子的张力继续保留，局部限定不扩成每张图的免责声明。
+
 1. 在 `topic.md` 记录主题、读者、发布目的、问题、结论、栏目、风险和渠道状态。
 2. 按风险创建或补充 `research.md`，原始证据放 `shared/`。
 3. 写 `image-post/post.md`。正文补充图片，不逐字朗读图片。

@@ -94,3 +94,5 @@ pnpm --dir apps/knowledge-video-factory typecheck
 ```
 
 修改自研 skill 后运行 `skill-creator` 的 `quick_validate.py`。视频流程还需实际渲染、打开抽帧、播放视频与试听；技术检查不替代内容和审美判断。
+
+文案与结果汇报的表达改进、证据及行为验收见 [直接表达的设计与验证](docs/direct-expression.md)。

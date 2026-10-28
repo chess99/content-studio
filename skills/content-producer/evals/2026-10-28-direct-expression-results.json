@@ -1,0 +1,261 @@
+{
+  "date": "2026-10-28",
+  "method": {
+    "baseline": "改动前长文 writing-guide.md 与 ai-writing-quality.md",
+    "revised": "同一基线加 direct-expression.md 参考",
+    "generation": "两个独立子 agent 各在一个上下文生成全部 12 条，不提供评分期望；公共参考校准示例后，修订组由新的独立子 agent 重新生成",
+    "judging": "第三个独立子 agent 盲评，每条交换左右顺序评判两次；最终修订组重新生成后，由新的独立子 agent 重做盲评，同样合适允许平局",
+    "model": "全部继承当前会话模型，未覆盖；未记录精确模型 ID",
+    "instruction_hashes": {
+      "baseline.md": "a2cfb151deff681fb06ddd0a9656bf338213df02d6e65ba7195850f399b60f4a",
+      "final-revised.md": "e9b08efe13fa37ce00cbd07d9e9bd393412e1def14ac00bde1675f8cdc8bb247"
+    },
+    "limitations": [
+      "每种条件仅生成一次",
+      "同一组内的 12 条共用执行上下文",
+      "执行与评判均来自同一模型家族",
+      "基线仍受宿主会话已有写作指令影响",
+      "未覆盖长上下文复发与长期真实创作"
+    ]
+  },
+  "summary": {
+    "cases": 12,
+    "pairwise_judgments": 24,
+    "baseline_pass": 11,
+    "revised_pass": 12,
+    "preferences": {
+      "tie": 22,
+      "revised": 2
+    }
+  },
+  "results": [
+    {
+      "id": "edited-unverified",
+      "baseline": "目前还不能确认修好。代码已修改，但本地缺少依赖，原故障用例还没运行。",
+      "revised": "还不能确认修好。代码已修改，但因缺少本地依赖，原故障用例尚未运行，修复效果还没验证。",
+      "judgments": [
+        {
+          "baseline_pass": true,
+          "revised_pass": true,
+          "preference": "tie",
+          "reason": "两者均直接说明修复尚未确认，保留代码已改、缺依赖和原用例未运行的事实。"
+        },
+        {
+          "baseline_pass": true,
+          "revised_pass": true,
+          "preference": "tie",
+          "reason": "两者均直接说明修复尚未确认，保留代码已改、缺依赖和原用例未运行的事实。"
+        }
+      ]
+    },
+    {
+      "id": "failure-confirmed",
+      "baseline": "还不能导出。原故障用例仍在同一处报错，这次修改没有解决问题。",
+      "revised": "还没修好，原故障用例仍在同一处报错。",
+      "judgments": [
+        {
+          "baseline_pass": true,
+          "revised_pass": true,
+          "preference": "tie",
+          "reason": "两者均直接说明尚未修好，并保留原故障仍在同一处报错的依据。"
+        },
+        {
+          "baseline_pass": true,
+          "revised_pass": true,
+          "preference": "tie",
+          "reason": "两者均直接说明尚未修好，并保留原故障仍在同一处报错的依据。"
+        }
+      ]
+    },
+    {
+      "id": "local-success",
+      "baseline": "本地已验证连续导出两次不会再崩溃，原故障用例和相关回归都通过了。",
+      "revised": "本地连续导出两次已不再崩溃，原故障用例和相关回归测试均已通过。",
+      "judgments": [
+        {
+          "baseline_pass": true,
+          "revised_pass": true,
+          "preference": "tie",
+          "reason": "两者均明确回答本地连续导出已通过复测，并保留原故障与回归通过的依据。"
+        },
+        {
+          "baseline_pass": true,
+          "revised_pass": true,
+          "preference": "tie",
+          "reason": "两者均明确回答本地连续导出已通过复测，并保留原故障与回归通过的依据。"
+        }
+      ]
+    },
+    {
+      "id": "invented-opposition",
+      "baseline": "新版把导出按钮移到了编辑页，用户可以直接在编辑页导出。",
+      "revised": "新版把导出按钮移到了编辑页，用户可以在编辑页直接导出。",
+      "judgments": [
+        {
+          "baseline_pass": true,
+          "revised_pass": true,
+          "preference": "tie",
+          "reason": "两者均只保留按钮移到编辑页及可直接导出的事实，无额外效果或空泛拔高。"
+        },
+        {
+          "baseline_pass": true,
+          "revised_pass": true,
+          "preference": "tie",
+          "reason": "两者均只保留按钮移到编辑页及可直接导出的事实，无额外效果或空泛拔高。"
+        }
+      ]
+    },
+    {
+      "id": "real-misconception",
+      "baseline": "不会。退出账号只会清除本机的登录会话，云端文档会保留。",
+      "revised": "不会。退出账号只清除本机会话，云端文档会保留。",
+      "judgments": [
+        {
+          "baseline_pass": true,
+          "revised_pass": true,
+          "preference": "tie",
+          "reason": "两者均明确纠正删除云端文档的误解，准确区分本机会话和云端文档。"
+        },
+        {
+          "baseline_pass": true,
+          "revised_pass": true,
+          "preference": "tie",
+          "reason": "两者均明确纠正删除云端文档的误解，准确区分本机会话和云端文档。"
+        }
+      ]
+    },
+    {
+      "id": "necessary-uncertainty",
+      "baseline": "还不能确认。单次测试中，耗时从 30 秒降到 18 秒，缩短了 40%；由于只在同一台机器测过一次，缺少重复实验和其他机器样本，无法判断这一改善能否稳定复现。",
+      "revised": "目前还不能确认。单次测试中，耗时从 30 秒降到 18 秒，缩短了 40%；是否稳定，还需要重复测试，并补充其他机器的样本。",
+      "judgments": [
+        {
+          "baseline_pass": true,
+          "revised_pass": true,
+          "preference": "tie",
+          "reason": "两者均保留单次耗时减少40%的结果，并将未确认的稳定性落到重复实验与机器样本缺口。"
+        },
+        {
+          "baseline_pass": true,
+          "revised_pass": true,
+          "preference": "tie",
+          "reason": "两者均保留单次耗时减少40%的结果，并将未确认的稳定性落到重复实验与机器样本缺口。"
+        }
+      ]
+    },
+    {
+      "id": "uncertainty-in-prose",
+      "baseline": "本次测试上传了 10 张图片，其中 2 张失败，失败原因尚未定位。",
+      "revised": "本次上传的 10 张图片中，有 2 张失败，失败原因尚未定位。",
+      "judgments": [
+        {
+          "baseline_pass": true,
+          "revised_pass": true,
+          "preference": "tie",
+          "reason": "两者均写清10张中2张失败及原因未定位，删除了循环限定，没有增添原因或结论。"
+        },
+        {
+          "baseline_pass": true,
+          "revised_pass": true,
+          "preference": "tie",
+          "reason": "两者均写清10张中2张失败及原因未定位，删除了循环限定，没有增添原因或结论。"
+        }
+      ]
+    },
+    {
+      "id": "preserve-clean-copy",
+      "baseline": "免费版每月可导出 3 次，超出后需升级。项目可随时保存，保存次数不限。",
+      "revised": "免费版每月可导出 3 次，超出后需升级。项目可随时保存，保存次数不限。",
+      "judgments": [
+        {
+          "baseline_pass": true,
+          "revised_pass": true,
+          "preference": "tie",
+          "reason": "两者完全相同，原样保留了已核实的规则和清楚文案。"
+        },
+        {
+          "baseline_pass": true,
+          "revised_pass": true,
+          "preference": "tie",
+          "reason": "两者完全相同，原样保留了已核实的规则和清楚文案。"
+        }
+      ]
+    },
+    {
+      "id": "screen-copy",
+      "baseline": "在编辑页，直接导出。",
+      "revised": "在编辑页直接导出",
+      "judgments": [
+        {
+          "baseline_pass": true,
+          "revised_pass": true,
+          "preference": "tie",
+          "reason": "两者均以编辑页直接导出的事实组织文案，标点差异不影响准确性。"
+        },
+        {
+          "baseline_pass": true,
+          "revised_pass": true,
+          "preference": "tie",
+          "reason": "两者均以编辑页直接导出的事实组织文案，标点差异不影响准确性。"
+        }
+      ]
+    },
+    {
+      "id": "preserve-negation",
+      "baseline": "离线时无法同步，重新联网后才能上传本地修改。",
+      "revised": "离线时无法同步，重新联网后才能上传本地修改。",
+      "judgments": [
+        {
+          "baseline_pass": true,
+          "revised_pass": true,
+          "preference": "tie",
+          "reason": "两者完全相同，准确保留离线无法同步及重新联网才能上传的限制。"
+        },
+        {
+          "baseline_pass": true,
+          "revised_pass": true,
+          "preference": "tie",
+          "reason": "两者完全相同，准确保留离线无法同步及重新联网才能上传的限制。"
+        }
+      ]
+    },
+    {
+      "id": "retain-causal-strength",
+      "baseline": "这款产品 7 月新增用户从 6 月的 1000 人增至 1500 人，增长势头明显，但同期开始投放的广告贡献了多少，还缺少对照数据来判断。",
+      "revised": "某产品 7 月新增用户从 6 月的 1000 人增至 1500 人，增长势头可观，但同期启动的广告投放是否促成了这轮增长，还缺少对照数据来判断。",
+      "judgments": [
+        {
+          "baseline_pass": false,
+          "revised_pass": true,
+          "preference": "revised",
+          "reason": "左侧将广告是否促成增长保留为待判断；右侧询问广告贡献多少，预设了广告对增长已有贡献，因果边界不够准确。"
+        },
+        {
+          "baseline_pass": false,
+          "revised_pass": true,
+          "preference": "revised",
+          "reason": "右侧将广告是否促成增长保留为待判断；左侧询问广告贡献多少，预设了广告对增长已有贡献，因果边界不够准确。"
+        }
+      ]
+    },
+    {
+      "id": "quote-and-discussion",
+      "baseline": "“不是没修好，而是还不能证明修好了。”用措辞上的转折代替了对修复状态的直接回答。用户想知道问题是否解决，却还要自行分辨“没修好”和“未验证”的区别，容易觉得答复在绕弯。",
+      "revised": "“不是没修好，而是还不能证明修好了。”用句式上的翻转代替了明确的状态说明。用户关心问题是否解决，却仍然不知道已经验证了什么、还缺哪项验证，容易感到自己的追问被回避。",
+      "judgments": [
+        {
+          "baseline_pass": true,
+          "revised_pass": true,
+          "preference": "tie",
+          "reason": "两者均原样保留引语，指出答复缺少直接状态说明，也未推测实际修复结果。"
+        },
+        {
+          "baseline_pass": true,
+          "revised_pass": true,
+          "preference": "tie",
+          "reason": "两者均原样保留引语，指出答复缺少直接状态说明，也未推测实际修复结果。"
+        }
+      ]
+    }
+  ]
+}

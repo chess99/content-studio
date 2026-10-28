@@ -34,6 +34,8 @@ VIDEO_DIR = TOPIC_DIR/video/
 
 ## 阶段
 
+脚本提交确认前，读取 [直接表达与必要限定](../content-producer/references/direct-expression.md)，检查口播、字幕与标题；修改后核对原有 `sourceIds` 和事实范围，再进入配音。
+
 1. 填写 `video/input/source.md`、`sources.json` 和必要的数据文件。
 2. 生成并核对 `brief.json`。
 3. 生成带 `sourceIds` 的 `script.json`，等待脚本人工确认。
