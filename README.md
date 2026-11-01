@@ -13,6 +13,7 @@
 | 信息图、机制图、知识漫画 | [视觉叙事](skills/visual-storytelling/SKILL.md) |
 | 产品宣传片、软件演示、自由动效、素材剪辑 | [动态视频](skills/motion-video-workflow/SKILL.md) |
 | 带来源、配音与字幕的知识视频 | [知识视频](skills/knowledge-video-workflow/SKILL.md) |
+| 视频配音、配乐、音效、混音与声音检查 | [视频声音](skills/video-audio-workflow/SKILL.md) |
 | 预览并创建公众号草稿 | [公众号发布](skills/wechat-publish/SKILL.md) |
 
 可以直接描述目标和提供材料，由 Agent 选择对应入口。单项修改沿用原有文件与工程。
@@ -74,6 +75,8 @@ python3 tools/sync_vendor_skills.py hyperframes --locked
 ## 常用工具
 
 - `tools/media_review.py`：媒体参数检查、带时间码的联系表，输出到指定外部目录。
+- `tools/sfx_catalog.py`：检索带许可与人类反馈的音效候选，或选取已有离线音效；下载时保留来源与声学测量。
+- `tools/video_audio.py`：起音和峰值分析、关键点对位、人声优先混音、双遍响度与 AAC 编码复测。
 - `node apps/motion-video/scripts/video.mjs library serve`：打开镜头与风格参考库；Agent 可通过 `library list --query "搜索" --json` 检索同一批参考。
 - `tools/transcribe_video.py`：通过 FFmpeg 和 whisper.cpp 转录本地音视频。
 - `chatgpt-imagegen`：供缺少原生生图能力的环境使用的兼容入口；有原生工具时优先使用原生能力。

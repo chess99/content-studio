@@ -112,7 +112,11 @@ node scripts/render-project.mjs --project-dir $videoDir --final
 node scripts/qa-video.mjs --project-dir $videoDir --final
 ```
 
-正式版会自动做响度标准化。质检会检查尺寸、编码、时长、字幕时间、来源、黑帧与音量，并从每个场景抽取一张截图到 `tmp/qa/`。
+预览与正式版都会通过共享声音工具进行双遍响度处理，并测量最终 AAC 的响度和 true peak。每次保留 `renders/audio-<mode>-<版本>/` 下的分轨、master 与混音报告，`renders/<mode>-audio-review.json` 绑定最终成片哈希。质检检查报告版本、尺寸、编码、时长、字幕时间、来源、黑帧与音量，并从每个场景抽取一张截图到 `tmp/qa/`。
+
+需要配乐、动作音效或环境声时，在外部项目根目录添加 `audio-plan.json`，时长与 fps 取准备后的实际时间线。渲染器自动将原视频中的人声接入计划，再按真实活动区间给背景让位。计划只填写背景与音效，避免重复声明人声；未提供计划时继续使用原有配音。声音计划与试听步骤见 [视频声音工作流](../../skills/video-audio-workflow/SKILL.md)。也可单独调用共享工具给已有视频制作新声音版本。
+
+声音工具依赖 Python 3.10+、FFmpeg/FFprobe。默认调用 `python3`，Windows 可通过 `PYTHON` 指定已有 Python 可执行文件。声音测量通过后仍需播放成片，听感检查单独记录。
 
 项目可在 `<VIDEO_DIR>/config.json` 中用 `voice.rate` 控制 Fish 生成时的自然语速；`voice.playbackRate` 只用于成片阶段的小幅无损微调。建议优先调整 `rate`，避免过度后期加速。
 

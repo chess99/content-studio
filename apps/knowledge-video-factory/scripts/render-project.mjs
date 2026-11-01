@@ -4,6 +4,7 @@ import {spawn} from "node:child_process";
 import {dirname, join, resolve} from "node:path";
 import {createRequire} from "node:module";
 import {resolveProjectContext} from "./project-args.mjs";
+import {finishAudio} from "./finish-audio.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const {projectDir, projectKey} = resolveProjectContext(process.argv, root);
@@ -48,14 +49,7 @@ if (!coverOnly) {
   if (!existsSync(rawOutput) || (await stat(rawOutput)).size < 1024) {
     throw new Error(`渲染器未生成有效视频：${rawOutput}`);
   }
-  await run("ffmpeg", [
-    "-hide_banner", "-loglevel", "warning", "-y",
-    "-i", rawOutput,
-    "-c:v", "copy",
-    "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
-    "-c:a", "aac", "-b:a", "192k",
-    output,
-  ]);
+  await finishAudio({video:rawOutput,output,projectDir,mode,duration:props.totalFrames/props.fps,fps:props.fps});
   await unlink(rawOutput);
   if (!existsSync(output) || (await stat(output)).size < 1024) {
     throw new Error(`响度处理后未生成有效视频：${output}`);

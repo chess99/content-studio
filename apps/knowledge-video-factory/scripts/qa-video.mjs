@@ -3,6 +3,7 @@ import {existsSync} from "node:fs";
 import {spawn} from "node:child_process";
 import {join, resolve} from "node:path";
 import {resolveProjectContext} from "./project-args.mjs";
+import {readAudioReview} from "./finish-audio.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const {projectDir, projectKey} = resolveProjectContext(process.argv, root);
@@ -18,8 +19,8 @@ const audioStream = probe.streams.find((stream) => stream.codec_type === "audio"
 const actualDuration = Number(probe.format.duration);
 const expectedDuration = timeline.totalFrames / timeline.fps;
 const expectedScale = mode === "draft" ? 0.5 : 1;
-const errors = [];
-const warnings = [];
+const audioReportPath = join(projectDir, "renders", `${mode}-audio-review.json`);
+const {report:audioReport,errors,warnings} = await readAudioReview(video,audioReportPath);
 
 if (!videoStream) errors.push("缺少视频流");
 if (!audioStream) errors.push("缺少音频流");
@@ -75,7 +76,9 @@ const report = {
   file: video,
   expected: {duration: expectedDuration, width: timeline.width * expectedScale, height: timeline.height * expectedScale, fps: timeline.fps},
   voice: timeline.voice,
-  actual: {duration: actualDuration, width: videoStream?.width, height: videoStream?.height, videoCodec: videoStream?.codec_name, audioCodec: audioStream?.codec_name, meanVolume, maxVolume},
+  actual: {duration: actualDuration, width: videoStream?.width, height: videoStream?.height, videoCodec: videoStream?.codec_name, audioCodec: audioStream?.codec_name, meanVolume, maxVolume,
+    integratedLufs: audioReport?.encoded?.input_i, truePeakDbtp: audioReport?.encoded?.input_tp},
+  listeningReview: "pending",
   blackSegments,
   errors,
   warnings,

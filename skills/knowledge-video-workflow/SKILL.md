@@ -49,6 +49,8 @@ VIDEO_DIR = TOPIC_DIR/video/
 
 ## 引擎命令
 
+声音设计与混音按 `skills/video-audio-workflow/SKILL.md` 执行。`render-project.mjs` 默认进行双遍响度处理并复测最终 AAC；项目有 `audio-plan.json` 时接入配乐、音效和环境层，同时保留原渲染人声。计划时长与 fps 必须匹配准备后的时间线，正式渲染前的人工确认继续适用。
+
 在 `content-studio` 根目录运行：
 
 ```powershell

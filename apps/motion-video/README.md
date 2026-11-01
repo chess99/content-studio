@@ -58,6 +58,8 @@ python3 tools/media_review.py "<TOPIC_DIR>/video/renders/preview-01.mp4" --outpu
 
 ## 可编辑性与依赖
 
+声音素材检索、动作对位和混音使用 [视频声音工作流](../../skills/video-audio-workflow/SKILL.md)。共享工具可保留人声、配乐、音效和环境分轨，将 `master.wav` 作为整片音轨接入 HTML；移除已包含在 master 中的重复声音，再检查最终 AAC。已有工程也可使用 `video_audio.py mux` 生成保留视频码流的新声音版本。
+
 工程保存本地素材、字体、源 HTML 和必要许可。复杂影片按场景拆分，参考 `skills/motion-video-workflow/`。依赖安装在本 app，工程可通过此包装器在另一台机器复现；分发工程时附带所用版本信息与依赖安装说明。
 
 GSAP 源文件保留原版权头，并随工程复制上游 README 中的许可入口。HyperFrames 采用 Apache-2.0；GSAP 使用其标准许可。第三方字体、照片、音乐和产品组件分别保留来源。
