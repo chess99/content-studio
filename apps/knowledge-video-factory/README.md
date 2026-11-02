@@ -57,14 +57,22 @@ Copy-Item -Recurse projects/_template $videoDir
 
 然后填写新项目中的 `input/source.md`、`input/sources.json` 和 `input/data.csv`。不要直接在 `_template` 里制作视频。
 
-默认 Fish 配音只从 app 根目录的 `.env` 读取密钥：
+Fish 配音支持 OpenRouter 与官方直连。本机 `~/.config/content-studio/voice.json` 可保存 provider、模型、声线及密钥文件引用，项目的 `voice.transport` 和命令行参数优先于本机配置。OpenRouter 使用 `OPENROUTER_API_KEY` 或 `--api-key-file`，并复用仓库的 `tools/openrouter_tts.py`。
+
+```sh
+python scripts/generate-fish-project.py --project-dir "<VIDEO_DIR>" --transport openrouter --sample
+```
+
+OpenRouter 的免费模型准确标识为 `fish-audio/s2.1-pro-free:free`；项目中旧的 `s2.1-pro-free` 会由适配器转换。该路径不接受 Fish 直连接口的 API 语速参数；可在渲染时小幅调整 `voice.playbackRate`。生成 MP3 旁保留请求 ID、时长与哈希，无凭证内容。
+
+Fish 官方直连从环境变量或 app 根目录的 `.env` 读取密钥：
 
 ```powershell
 Copy-Item .env.example .env
 # 将 FISH_AUDIO_API_KEY 写入 .env；不得提交该文件
 ```
 
-模板默认使用已验证的 `s2.1-pro-free`、1.05 倍 API 语速和“自然流男”公开声线。该声线 ID 便于开箱验证，但公开声线的长期商用授权需要在正式发布前自行核实；品牌稳定后应在项目 `config.json` 中替换为权属明确的品牌声线。大规模生产可将 `voice.model` 切换为 `s2.1-pro`。
+模板默认使用已验证的 `s2.1-pro-free` 和“自然流男”公开声线，官方直连接口语速为 1.05。该声线 ID 便于开箱验证，但公开声线的长期商用授权需要在正式发布前自行核实；品牌稳定后应在项目 `config.json` 中替换为权属明确的品牌声线。官方直连的大规模生产可将 `voice.model` 切换为 `s2.1-pro`；OpenRouter 的其他模型使用其目录中的完整标识。
 
 本地 Qwen 兜底使用独立环境，避免影响 Edge 预览环境：
 
@@ -118,7 +126,7 @@ node scripts/qa-video.mjs --project-dir $videoDir --final
 
 声音工具依赖 Python 3.10+、FFmpeg/FFprobe。默认调用 `python3`，Windows 可通过 `PYTHON` 指定已有 Python 可执行文件。声音测量通过后仍需播放成片，听感检查单独记录。
 
-项目可在 `<VIDEO_DIR>/config.json` 中用 `voice.rate` 控制 Fish 生成时的自然语速；`voice.playbackRate` 只用于成片阶段的小幅无损微调。建议优先调整 `rate`，避免过度后期加速。
+Fish 官方直连可在 `<VIDEO_DIR>/config.json` 中用 `voice.rate` 控制生成语速；`voice.playbackRate` 用于成片阶段的小幅微调。调整后需重新试听并核对字幕与镜头时间。
 
 `KnowledgeCover` 画布只生成 `renders/cover-preview.png`，用于工程预览和检查裁切，不自动写入正式发布包。正式发布封面由上层 `knowledge-video-workflow` 读取外部账号的 `brand/BRAND.md` 后，按内容选择最强成片关键帧、真实素材、图片模型或混合制作；不能把工程预览稿未经判断直接当成发布封面。
 

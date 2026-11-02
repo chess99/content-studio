@@ -16,6 +16,18 @@ description: 为视频设计与制作配音、配乐、音效和混音，处理�
 | 动作音效 | 先确定动作、材质、重量、情绪、起音和拖尾，再检索录音；UI 类也可使用声音一致的素材包。真实物体与环境声优先录音或专用生成模型 |
 | 环境层 | 用于空间和连续性，根据题材决定是否需要，控制存在感 |
 
+新选声线或收到口音、自然度反馈时，先用实际稿件做一段短样音，覆盖提问、产品名和操作说明。核对模型的声线说明与实际听感；有地域口音的预设要与内容需要相符。保持已确认的声线，反馈要求更换时重新选声；音量指标和 ASR 准确率不能代替试听。
+
+## Fish 配音入口
+
+本机配置位于 `~/.config/content-studio/voice.json` 时按其中的 provider 使用。OpenRouter 路径由共享工具生成 MP3 与来源元数据，默认免费模型为 `fish-audio/s2.1-pro-free:free`。
+
+```sh
+python3 tools/openrouter_tts.py --text-file "<PROJECT>/audio/sample.txt" --output "<PROJECT>/audio/sample.mp3"
+```
+
+凭证从 `OPENROUTER_API_KEY`、显式 `--api-key-file` 或本机配置的 `apiKeyFile` 读取。模型和声线可由 `--model`、`--voice` 覆盖；不自动换用收费模型。接口仅传模型、文本、声线与输出格式，Fish 直连接口的语速、prosody 等参数不透传到 OpenRouter。知识视频仍使用 app 的逐场景生成器，其 `--transport openrouter` 复用同一适配器和原有脚本审核闸门。
+
 从镜头里选值得听见的变化。点击、完成、转场、冲击可以有不同声音职责；只在有叙事意义的位置安排音效。节奏和音色分别判断，先对齐动作，再比较素材与配器。静音、稀疏配乐和无配音方案按内容及用户要求决定。
 
 ## 音效选材与验证

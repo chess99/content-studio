@@ -4,7 +4,7 @@
 
 | 能力 | 可选方案 | 本工作区的使用方式与判断 |
 |---|---|---|
-| 中文口播 | 已接入的 Fish Audio、本地 Qwen3-TTS；已有真人录音 | 沿用项目声线和现有门禁。先保证稿子与发音，再处理响度与背景让位。本轮未更换后端或调用收费配音 |
+| 中文口播 | Fish Audio 官方直连、OpenRouter 免费 Fish 路由、本地 Qwen3-TTS；已有真人录音 | 读取项目与本机配置，先验证短样音。OpenRouter 使用共享 `tools/openrouter_tts.py`，免费路由为 `fish-audio/s2.1-pro-free:free`；保持既有脚本审核门禁 |
 | 短点击、真实物体、拟音 | Freesound、现有素材库 | 新工具默认 CC0，记录描述、时长、下载量和评分人数，保留候选给 Agent 与人试听选择。下载的是 MP3 预览，原文件需走官方下载 |
 | 一致的 UI 声音 | [Kenney UI Audio](https://kenney.nl/assets/ui-audio)、[Interface Sounds](https://kenney.nl/assets/interface-sounds) | 官方标为 CC0；同一素材包便于保持界面声音统一。需要时下载到具体工程，本轮未捆绑整库 |
 | 聚合检索 | [Openverse](https://docs.openverse.org/) | 现有 HyperFrames 已集成。公开 API 可能限流、超时或返回过期链接；保留准确名称的离线回退和缺项检查。音效许可按条目核对 |

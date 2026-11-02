@@ -1,7 +1,10 @@
 import importlib.util
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 
 SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "scripts"
@@ -57,6 +60,25 @@ class FishVoiceSettingsTests(unittest.TestCase):
         self.config["gates"]["scriptApproved"] = False
         with self.assertRaisesRegex(RuntimeError, "人工审核"):
             MODULE.require_script_approval(self.config)
+
+    def test_openrouter_sample_uses_shared_adapter_and_portable_path(self):
+        self.config["voice"]["model"] = "fish-audio/s2.1-pro-free:free"
+        with tempfile.TemporaryDirectory() as directory:
+            project = Path(directory)
+            (project / "config.json").write_text(json.dumps(self.config))
+            (project / "script.json").write_text(json.dumps({"scenes": [{"displayText": str(i)} for i in range(5)]}))
+            with patch.object(sys, "argv", ["generate-fish-project.py", "--project-dir", directory, "--transport", "openrouter", "--sample"]), \
+                 patch.object(MODULE, "resolve_project", return_value=(project, "test")), \
+                 patch.object(MODULE, "load_env", return_value={}), \
+                 patch.object(MODULE, "load_settings", return_value={}), \
+                 patch.object(MODULE, "load_api_key", return_value="test-key"), \
+                 patch.object(MODULE, "synthesize", return_value={"duration": 1}) as speech, \
+                 patch.object(MODULE, "request_audio") as direct:
+                MODULE.main()
+            self.assertFalse(direct.called)
+            self.assertEqual(speech.call_args.args[0], "0 4")
+            self.assertEqual(speech.call_args.args[1].parent, project / "publish/voice-samples")
+            self.assertNotIn(":", speech.call_args.args[1].name)
 
 
 if __name__ == "__main__":

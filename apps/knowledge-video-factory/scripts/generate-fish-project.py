@@ -4,11 +4,16 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import sys
 import time
 import urllib.error
 import urllib.request
 from pathlib import Path
 from project_paths import add_project_arguments, resolve_project
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools"))
+from openrouter_tts import load_api_key, load_settings, synthesize
 
 
 DEFAULT_MODEL = "s2.1-pro-free"
@@ -23,6 +28,8 @@ def main() -> None:
     parser.add_argument("--voice-alias", default="voice")
     parser.add_argument("--model")
     parser.add_argument("--speed", type=float)
+    parser.add_argument("--transport", choices=["fish-audio", "openrouter"])
+    parser.add_argument("--api-key-file", type=Path)
     parser.add_argument("--sample", action="store_true")
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args()
@@ -40,16 +47,25 @@ def main() -> None:
     require_script_approval(config)
 
     env = load_env(root / ".env")
-    api_key = env.get("FISH_AUDIO_API_KEY")
-    if not api_key:
-        raise RuntimeError(".env 中缺少 FISH_AUDIO_API_KEY")
+    local_voice = load_settings()
+    transport = args.transport or config.get("voice", {}).get("transport") or local_voice.get("provider", "fish-audio")
+    if transport == "openrouter":
+        api_key = (load_api_key(args.api_key_file) if args.api_key_file else
+                   env.get("OPENROUTER_API_KEY") or load_api_key(settings=local_voice))
+    elif transport == "fish-audio":
+        api_key = os.environ.get("FISH_AUDIO_API_KEY") or env.get("FISH_AUDIO_API_KEY")
+        if not api_key:
+            raise RuntimeError("缺少 FISH_AUDIO_API_KEY")
+    else:
+        raise ValueError(f"不支持的 Fish transport：{transport}")
 
     script = json.loads((project_dir / "script.json").read_text(encoding="utf-8"))
     if args.sample:
+        sample_id = f"fish-{voice['model'].replace('/', '-').replace(':', '-')}-{args.voice_alias}"
         jobs = [(
-            f"fish-{voice['model']}-{args.voice_alias}",
+            sample_id,
             " ".join(scene["displayText"] for scene in (script["scenes"][0], script["scenes"][4])),
-            project_dir / "publish" / "voice-samples" / f"fish-{voice['model']}-{args.voice_alias}.mp3",
+            project_dir / "publish" / "voice-samples" / f"{sample_id}.mp3",
         )]
     else:
         audio_subdirectory = voice["audioSubdirectory"]
@@ -67,6 +83,11 @@ def main() -> None:
         destination.parent.mkdir(parents=True, exist_ok=True)
         if not args.force and destination.exists() and destination.stat().st_size > 1024:
             print(f"[{index}/{len(jobs)}] 跳过 {job_id}")
+            continue
+        if transport == "openrouter":
+            metadata = synthesize(text, destination, api_key, model=voice["model"],
+                                  voice=voice["referenceId"], force=args.force)
+            print(f"[{index}/{len(jobs)}] {job_id} / OpenRouter / {metadata['duration']:.2f}s")
             continue
         body = json.dumps(
             {
