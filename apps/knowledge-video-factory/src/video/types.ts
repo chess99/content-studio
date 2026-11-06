@@ -8,6 +8,8 @@ export type Caption = {
 
 export type VisualSpec = {
   template: string;
+  atCue?: string;
+  untilCue?: string;
   eyebrow?: string;
   title?: string;
   subtitle?: string;
@@ -43,6 +45,10 @@ export type PreparedScene = {
   template: string;
   visual: VisualSpec;
   captions: Caption[];
+  captionTiming?: "weighted-duration" | "measured-word-boundaries";
+  semanticEvents?: Array<{id: string; frame: number; t: number}>;
+  visualStartFrame?: number;
+  visualDurationInFrames?: number;
 };
 
 export type VideoProps = {

@@ -194,6 +194,19 @@
         "review-audit"
       ],
       "sha256": "61f34b435703692539be53eccf8723690f74f1192e8c10d603c6a891adce590a"
+    },
+    "hypit": {
+      "repository": "https://github.com/hypit-ai/hypit.git",
+      "ref": "v0.3.1",
+      "commit": "8efbac03ed10929b0f4a3c79fe2b3f77b6479daf",
+      "subdirectory": "skills/hypit",
+      "destination": "vendor/hypit-ai/hypit",
+      "license": "Hypit Open Source License (modified Apache-2.0; commercial service and redistribution restrictions)",
+      "discovery": false,
+      "extraFiles": {
+        "LICENSE": "UPSTREAM-LICENSE"
+      },
+      "sha256": "ae5b17437400f13876bf5bacbd58374e2fb971cb858432ddfefa7b5eeb78ec15"
     }
   }
 }

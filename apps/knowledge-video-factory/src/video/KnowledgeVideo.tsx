@@ -23,9 +23,11 @@ export const KnowledgeVideo: React.FC<VideoProps> = (props) => {
 
       {props.scenes.map((scene) => (
         <Sequence key={scene.id} from={scene.from} durationInFrames={scene.durationInFrames} premountFor={30}>
-          <AbsoluteFill style={{padding: "0 72px 355px 84px"}}>
-            <SceneRenderer visual={scene.visual} />
-          </AbsoluteFill>
+          <Sequence from={scene.visualStartFrame ?? 0} durationInFrames={scene.visualDurationInFrames ?? scene.durationInFrames}>
+            <AbsoluteFill style={{padding: "0 72px 355px 84px"}}>
+              <SceneRenderer visual={scene.visual} />
+            </AbsoluteFill>
+          </Sequence>
           <Sequence from={scene.audioStartFrame}>
             <Audio src={staticFile(scene.audioPath)} volume={1} playbackRate={scene.audioPlaybackRate ?? 1} />
           </Sequence>

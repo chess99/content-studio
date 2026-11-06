@@ -1,8 +1,9 @@
 import {mkdir, readFile, writeFile} from "node:fs/promises";
 import {existsSync} from "node:fs";
 import {spawn} from "node:child_process";
-import {resolve, join, relative} from "node:path";
+import {resolve, join, relative, isAbsolute} from "node:path";
 import {resolveProjectContext} from "./project-args.mjs";
+import {loadTiming, resolveSpeechTiming, sha256} from "../../../tools/semantic_timing.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const {projectDir, projectKey} = resolveProjectContext(process.argv, root);
@@ -61,12 +62,46 @@ for (const scriptScene of script.scenes) {
   const audioSeconds = await probeDuration(audioFile);
   const audioFrames = Math.ceil((audioSeconds / audioPlaybackRate) * fps);
   const durationInFrames = leadFrames + audioFrames + tailFrames;
-  const captions = makeCaptions({
+  const speechText = scriptScene.speechText || scriptScene.displayText;
+  const receiptFile = `${audioFile}.reuse.json`;
+  if (existsSync(receiptFile)) {
+    const receipt = JSON.parse(await readFile(receiptFile, "utf8"));
+    if (receipt.inputSha256 !== sha256(speechText) || receipt.audioSha256 !== sha256(await readFile(audioFile))) {
+      throw new Error(`${scriptScene.id} 配音与当前口播或复用记录不一致，请重新生成配音。`);
+    }
+  }
+  let speechTiming;
+  if (scriptScene.timingFile) {
+    const timingPath = resolve(projectDir, scriptScene.timingFile);
+    const rel = relative(projectDir, timingPath);
+    if (isAbsolute(scriptScene.timingFile) || rel === ".." || rel.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`)) {
+      throw new Error("timingFile 必须位于视频项目目录内。");
+    }
+    const timing = await loadTiming(timingPath, audioFile, speechText);
+    if (Math.abs(timing.durationSeconds - audioSeconds) > 1 / fps) throw new Error("时间戳音频时长不一致。");
+    speechTiming = resolveSpeechTiming({timing, speechText, fps, leadFrames, playbackRate: audioPlaybackRate,
+      captionChunks: scriptScene.captionChunks ?? [scriptScene.displayText],
+      captionSpeechChunks: scriptScene.captionSpeechChunks,
+      cues: scriptScene.semanticCues});
+  } else if (scriptScene.semanticCues?.length) {
+    throw new Error(`${scriptScene.id} 使用语义关键点，需要 timingFile 中的实测时间戳。`);
+  }
+  const captions = speechTiming?.captions ?? makeCaptions({
     chunks: scriptScene.captionChunks ?? [scriptScene.displayText],
     audioFrames,
     leadFrames,
   });
   const visual = {...boardScene.visual};
+  const semanticEvents = speechTiming?.events ?? [];
+  const cueFrame = (id, fallback) => {
+    if (id === undefined) return fallback;
+    const event = semanticEvents.find(event => event.id === id);
+    if (!event) throw new Error(`${scriptScene.id} 画面引用了不存在的关键点 ${id}`);
+    return event.frame;
+  };
+  const visualStartFrame = cueFrame(visual.atCue, 0);
+  const visualEndFrame = cueFrame(visual.untilCue, durationInFrames);
+  if (visualEndFrame <= visualStartFrame) throw new Error(`${scriptScene.id} 的画面关键点区间无效。`);
   if (visual.dataSeries) {
     visual.points = dataRows
       .filter((row) => row.series === visual.dataSeries)
@@ -84,7 +119,11 @@ for (const scriptScene of script.scenes) {
     sourceIds: scriptScene.sourceIds,
     template: visual.template,
     visual,
+    visualStartFrame,
+    visualDurationInFrames: visualEndFrame - visualStartFrame,
     captions,
+    captionTiming: speechTiming?.method ?? "weighted-duration",
+    semanticEvents,
   });
   cursor += durationInFrames;
 }
@@ -104,6 +143,11 @@ const timeline = {
 };
 
 await writeFile(join(projectDir, "timeline.json"), `${JSON.stringify(timeline, null, 2)}\n`);
+await writeFile(join(projectDir, "speech-cues.json"), `${JSON.stringify({schemaVersion: 1, fps,
+  events: preparedScenes.flatMap(scene => scene.semanticEvents.map(event => ({
+    id: `${scene.id}.${event.id}`, t: (scene.from + event.frame) / fps,
+  }))),
+}, null, 2)}\n`);
 await writeFile(join(tmpDir, `${projectKey}-render-props.json`), `${JSON.stringify(timeline, null, 2)}\n`);
 await writeFile(join(projectDir, "publish", "subtitles.srt"), toSrt(timeline));
 

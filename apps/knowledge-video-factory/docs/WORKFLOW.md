@@ -14,11 +14,13 @@
 
 ## 阶段 4：配音与字幕
 
-逐场景生成配音，读取真实音频时长后再确定时间线。某场景返工时只重做该场景。服务提供可靠时间戳时保存原始边界信息；否则按人工拆分的 `captionChunks` 在真实音频时长内加权对齐。
+逐场景生成配音，读取真实音频时长后再确定时间线。某场景返工时只重做该场景。服务提供可靠时间戳或已完成真实音频对齐时，按 [口播时间戳与语义关键点](../../../skills/video-audio-workflow/references/speech-timing.md) 导入，场景通过 `timingFile` 消费。没有证据时按人工拆分的 `captionChunks` 在真实音频时长内加权分配，并标记 `weighted-duration`。
 
 当前正式默认适配器是 Fish Audio。项目模板默认使用 `s2.1-pro-free`、1.05 倍 API 语速和已验证的“自然流男”公开声线；开发和小规模生成可继续使用免费模型，大规模生产可切换为 `s2.1-pro`。公开声线正式商用前必须核实授权，长期应替换为权属明确的品牌声线。API key 只从 app 根目录 `.env` 读取。
 
-脚本审核通过并将 `gates.scriptApproved` 设为 `true` 后，运行 `python scripts/generate-fish-project.py --project-dir <VIDEO_DIR>`。生成器直接读取项目 `config.json`，已有且大于 1KB 的音频会跳过，使用 `--force` 才统一重做。Fish 当前不提供本流程使用的词级时间戳，因此字幕使用 `captionChunks` 加权对齐。
+脚本审核通过并将 `gates.scriptApproved` 设为 `true` 后，运行 `python scripts/generate-fish-project.py --project-dir <VIDEO_DIR>`。生成器读取项目 `config.json`，仅复用请求与音频摘要均匹配 `.reuse.json` 的产物；缺记录或发生变化时在请求服务前停止。局部重做使用 `--scene <场景ID> --force`，可重复指定场景。不指定场景时，`--force` 会重做全部场景；新变体通过独立 `audioSubdirectory` 保留旧 take。Fish 当前不直接提供本流程使用的词级时间戳，可另行对齐已接受的音频。
+
+`semanticCues` 将画面或音效绑定到口播词句，重复词句指定 `occurrence`。字幕展示与读法不同时用 `captionSpeechChunks` 明确映射。准备器保存场景内 `semanticEvents` 及整片 `speech-cues.json`；分镜 `visual.atCue` / `visual.untilCue` 可控制画面进入/退出。关键点需要有效词级证据，换 take 或改口播后重新导入。
 
 本地 Qwen3-TTS 0.6B 是离线、零调用费兜底，已在 RTX 4060 Ti 8GB 上验证；Qwen 音频与 Fish 音频使用不同子目录，不互相覆盖。Edge Neural TTS 仅用于快速工程预览。公开 Hugging Face 演示脚本只用于同稿试听，不能作为生产依赖。
 

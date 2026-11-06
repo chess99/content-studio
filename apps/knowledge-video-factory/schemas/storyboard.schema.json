@@ -3,16 +3,27 @@
   "$id": "https://knowledge-video-factory.local/schemas/storyboard.schema.json",
   "title": "Storyboard",
   "type": "object",
-  "required": ["status", "scenes"],
+  "required": [
+    "status",
+    "scenes"
+  ],
   "properties": {
     "status": {
-      "enum": ["draft", "approved"]
+      "enum": [
+        "draft",
+        "approved"
+      ]
     },
     "scenes": {
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "sourceIds", "visual", "durationMode"],
+        "required": [
+          "id",
+          "sourceIds",
+          "visual",
+          "durationMode"
+        ],
         "properties": {
           "id": {
             "type": "string",
@@ -26,17 +37,32 @@
           },
           "visual": {
             "type": "object",
-            "required": ["template"],
+            "required": [
+              "template"
+            ],
             "properties": {
               "template": {
                 "type": "string",
                 "minLength": 1
+              },
+              "atCue": {
+                "type": "string",
+                "minLength": 1,
+                "description": "同场景画面进入的语义关键点"
+              },
+              "untilCue": {
+                "type": "string",
+                "minLength": 1,
+                "description": "同场景画面退出的语义关键点"
               }
             },
             "additionalProperties": true
           },
           "durationMode": {
-            "enum": ["fromAudio", "fixed"]
+            "enum": [
+              "fromAudio",
+              "fixed"
+            ]
           }
         },
         "additionalProperties": true

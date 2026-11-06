@@ -48,6 +48,8 @@ python3 tools/video_audio.py inspect "<AUDIO_FILE>"
 
 按 [声音计划](references/audio-plan.md) 将现有声音文件和关键点接入本地工具。点击、开关一般用起音对齐，whoosh、上升音和冲击可用文件内峰值对齐；特别的音色以试听判断。需要精确字级同步时使用真实时间戳或强制对齐，能量检测只辅助定位活动区间。
 
+声音或画面需绑定台词中的词句时，按 [口播时间戳与语义关键点](references/speech-timing.md) 导入证据并解析。它同时说明字幕展示/读法映射、播放速率和 Fish 项目配音复用记录。
+
 ```sh
 python3 tools/video_audio.py mix "<PROJECT>/audio-plan.json" --output-dir "<VIDEO_DIR>/audio/mix-v01"
 python3 tools/video_audio.py mux "<VIDEO>" --audio "<VIDEO_DIR>/audio/mix-v01/master.wav" --output "<VIDEO_DIR>/renders/with-sound-v01.mp4"

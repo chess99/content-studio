@@ -30,6 +30,7 @@
 skills/                         自研任务入口与流程
 vendor/                         固定版本的第三方技术参考与工具
 apps/motion-video/              可编辑 HTML 视频与本地渲染
+apps/hypit-video/               参考片改编与变体制作的可选引擎
 apps/knowledge-video-factory/   结构化知识视频、配音与字幕
 apps/wx-publisher/              公众号排版、预览与草稿
 labs/xhs-publisher/             小红书发布实验
@@ -57,6 +58,7 @@ python3 tools/workspace_doctor.py --repair-links
 
 - 归藏：真实产品组件、影片方向、配乐与审片。
 - HyperFrames：HTML 视频、时间线编辑、渲染与技术检查。
+- Hypit：按需使用的参考片改编、语义编排与素材变体；原版参考在 vendor，运行时单独锁定安装，见 [接入说明](apps/hypit-video/README.md)。
 - 宝玉：信息图布局与漫画叙事参考。
 - human-writing：中文写作与改稿。
 - Vincent：124 张镜头卡与参考实现、15 套动效风格提示词，接入可搜索的本地参考库。
@@ -79,6 +81,7 @@ python3 tools/sync_vendor_skills.py hyperframes --locked
 - `tools/video_audio.py`：起音和峰值分析、关键点对位、人声优先混音、双遍响度与 AAC 编码复测。
 - `node apps/motion-video/scripts/video.mjs library serve`：打开镜头与风格参考库；Agent 可通过 `library list --query "搜索" --json` 检索同一批参考。
 - `tools/transcribe_video.py`：通过 FFmpeg 和 whisper.cpp 转录本地音视频。
+- `tools/semantic_timing.mjs`：导入绑定音频版本的词级证据，将字幕和语义关键点解析为秒/帧；见 [口播时间戳](skills/video-audio-workflow/references/speech-timing.md)。
 - `chatgpt-imagegen`：供缺少原生生图能力的环境使用的兼容入口；有原生工具时优先使用原生能力。
 - `douyin-download`：通过 `uv run tools/douyin_download.py single "<作品链接>" -o "<素材目录>"` 下载公开普通视频与静态图集，无需导出登录 Cookie；支持重复运行校验与图集缺失文件续下。
 

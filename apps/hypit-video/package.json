@@ -1,0 +1,10 @@
+{
+  "name": "content-studio-hypit-video",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "按需使用的参考片改编与视频变体引擎",
+  "engines": {"node": ">=22.15.0"},
+  "scripts": {"test": "node --test"},
+  "dependencies": {"@hypit/hypit": "0.3.1"}
+}

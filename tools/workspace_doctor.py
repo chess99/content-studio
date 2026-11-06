@@ -58,7 +58,10 @@ def main() -> int:
         except (ValueError, OSError) as error:
             errors.append(str(error))
     tools = {name: shutil.which(name) is not None for name in ('python3', 'node', 'ffmpeg', 'ffprobe')}
-    dependencies = {'motion-video': (ROOT / 'apps/motion-video/node_modules/hyperframes/bin/hyperframes.mjs').is_file()}
+    dependencies = {
+        'motion-video': (ROOT / 'apps/motion-video/node_modules/hyperframes/bin/hyperframes.mjs').is_file(),
+        'hypit-video': (ROOT / 'apps/hypit-video/node_modules/@hypit/hypit/bin/hypit.mjs').is_file(),
+    }
     report = {'ok': not errors, 'errors': errors, 'tools': tools, 'dependencies': dependencies}
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))

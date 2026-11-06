@@ -3,16 +3,27 @@
   "$id": "https://knowledge-video-factory.local/schemas/script.schema.json",
   "title": "Narration Script",
   "type": "object",
-  "required": ["status", "scenes"],
+  "required": [
+    "status",
+    "scenes"
+  ],
   "properties": {
     "status": {
-      "enum": ["draft", "approved"]
+      "enum": [
+        "draft",
+        "approved"
+      ]
     },
     "scenes": {
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "displayText", "speechText", "sourceIds"],
+        "required": [
+          "id",
+          "displayText",
+          "speechText",
+          "sourceIds"
+        ],
         "properties": {
           "id": {
             "type": "string",
@@ -35,6 +46,62 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          },
+          "captionChunks": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "captionSpeechChunks": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "与展示字幕逐段对应的口播文本"
+          },
+          "timingFile": {
+            "type": "string",
+            "minLength": 1,
+            "description": "项目内相对路径，绑定实际音频与口播的词级证据"
+          },
+          "semanticCues": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "phrase"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+                },
+                "phrase": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "edge": {
+                  "enum": [
+                    "start",
+                    "end"
+                  ]
+                },
+                "occurrence": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "offsetSeconds": {
+                  "type": "number"
+                }
+              },
+              "additionalProperties": false
             }
           }
         },

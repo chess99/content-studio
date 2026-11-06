@@ -1,5 +1,6 @@
 import importlib.util
 import json
+from contextlib import ExitStack
 import sys
 import tempfile
 import unittest
@@ -72,13 +73,48 @@ class FishVoiceSettingsTests(unittest.TestCase):
                  patch.object(MODULE, "load_env", return_value={}), \
                  patch.object(MODULE, "load_settings", return_value={}), \
                  patch.object(MODULE, "load_api_key", return_value="test-key"), \
-                 patch.object(MODULE, "synthesize", return_value={"duration": 1}) as speech, \
+                 patch.object(MODULE, "synthesize", side_effect=lambda text, path, *a, **kw: (path.write_bytes(b'a' * 2000), {"duration": 1})[1]) as speech, \
                  patch.object(MODULE, "request_audio") as direct:
                 MODULE.main()
             self.assertFalse(direct.called)
             self.assertEqual(speech.call_args.args[0], "0 4")
             self.assertEqual(speech.call_args.args[1].parent, project / "publish/voice-samples")
             self.assertNotIn(":", speech.call_args.args[1].name)
+
+    def test_reuses_matching_audio_offline_and_checks_all_jobs_before_requests(self):
+        with tempfile.TemporaryDirectory() as directory, ExitStack() as stack:
+            project = Path(directory)
+            self.config['voice']['audioSubdirectory'] = str(project / 'audio')
+            (project / 'config.json').write_text(json.dumps(self.config))
+            scenes = [{'id': 'one', 'displayText': '第一句', 'speechText': '第一句'},
+                      {'id': 'two', 'displayText': '第二句', 'speechText': '第二句'}]
+            (project / 'script.json').write_text(json.dumps({'scenes': scenes}))
+            stack.enter_context(patch.object(MODULE, 'resolve_project', return_value=(project, 'test')))
+            stack.enter_context(patch.object(MODULE, 'load_env', return_value={}))
+            stack.enter_context(patch.object(MODULE, 'load_settings', return_value={}))
+            stack.enter_context(patch.dict(MODULE.os.environ, {'FISH_AUDIO_API_KEY': 'test-key'}))
+            direct = stack.enter_context(patch.object(MODULE, 'request_audio', return_value=b'a' * 2000))
+            arguments = ['generate-fish-project.py', '--project-dir', directory]
+            with patch.object(sys, 'argv', arguments):
+                MODULE.main()
+            self.assertEqual(direct.call_count, 2)
+            direct.reset_mock()
+            with patch.dict(MODULE.os.environ, {}, clear=True), patch.object(sys, 'argv', arguments):
+                MODULE.main()
+            direct.assert_not_called()
+            # The first missing output must not be sent before detecting a stale later output.
+            (project / 'audio/one.mp3').unlink()
+            scenes[1]['speechText'] = '已经修改的第二句'
+            (project / 'script.json').write_text(json.dumps({'scenes': scenes}))
+            with patch.object(sys, 'argv', arguments), self.assertRaisesRegex(ValueError, '请求或文件已变化'):
+                MODULE.main()
+            direct.assert_not_called()
+            # A selected forced revision does not regenerate the other scene.
+            with patch.object(sys, 'argv', arguments + ['--scene', 'two', '--force']):
+                MODULE.main()
+            self.assertEqual(direct.call_count, 1)
+            self.assertIn('已经修改的第二句', direct.call_args.args[2].decode())
+            self.assertFalse((project / 'audio/one.mp3').exists())
 
 
 if __name__ == "__main__":
