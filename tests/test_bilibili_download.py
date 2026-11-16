@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills/media-download/scripts"))
 import bilibili_download as bili
 
 
@@ -41,11 +41,12 @@ class BilibiliTests(unittest.TestCase):
             bili.normalize_url("https://b23.tv/abc")
 
     def test_output_rejects_repository_and_resolved_symlink(self):
-        for path in (bili.ROOT, bili.ROOT / "cache"):
+        repository = Path(__file__).resolve().parents[1]
+        for path in (repository, repository / "cache"):
             with self.assertRaises(ValueError):
                 bili.external_output(path)
         link = self.output / "repo"
-        link.symlink_to(bili.ROOT, target_is_directory=True)
+        link.symlink_to(repository, target_is_directory=True)
         with self.assertRaises(ValueError):
             bili.external_output(link / "cache")
 

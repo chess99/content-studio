@@ -1,10 +1,23 @@
 # 抖音下载工具核验
 
-首次核验日期为 2026-10-23，2026-10-24 继续做了实际安装、下载与重复运行验证。平台和版本会变化，以下结果只代表本次环境。
+首次核验日期为 2026-10-23，2026-10-24 继续做了实际安装、下载与重复运行验证，2026-11-16 用当前稳定版复测。平台和版本会变化，结果按各次检查日期理解。
+
+## 2026-11-16 复测
+
+从 PyPI 核对当前稳定版 `2026.10.26`，在临时 Python 3.12 环境安装并匿名读取原有样本，不读取浏览器 Cookie。
+
+| 路径 | 实际结果 |
+|---|---|
+| yt-dlp → `/note/7680458809420405860` | `Unsupported URL`；该版本 DouyinIE 的 URL 匹配仍只有 `/video/` |
+| yt-dlp → `/video/7699394719613218470` | `Fresh cookies (not necessarily logged in) are needed`，未取得媒体信息 |
+| skill 内抖音脚本 → 同一图集 | 保存一张图片，完成元数据与文件校验 |
+| skill 内抖音脚本 → 同一视频 | 保存含音轨的视频，完成元数据与文件校验 |
+
+因此当前仍优先使用专用抖音脚本。这个结果不代表 yt-dlp 在所有账号或网络条件下都无法下载抖音视频。上游 [#9667](https://github.com/yt-dlp/yt-dlp/issues/9667) 与 [#17981](https://github.com/yt-dlp/yt-dlp/issues/17981) 也记录了该类故障；不能把 TikTok 图集支持外推到抖音。
 
 ## 当前推荐：仓库内公开分享页下载器
 
-`tools/douyin_download.py` 使用 requests Session 读取两个官方移动分享域名，不读取浏览器 Cookie，游客身份只在进程内保留。首次空壳页之后继续请求作品数据，是本次成功所需的关键处理；不能见到 `_ROUTER_DATA` 就当作已经拿到作品。
+`skills/media-download/scripts/douyin_download.py` 使用 requests Session 读取两个官方移动分享域名，不读取浏览器 Cookie，游客身份只在进程内保留。首次空壳页之后继续请求作品数据，是本次成功所需的关键处理；不能见到 `_ROUTER_DATA` 就当作已经拿到作品。
 
 2026-10-24 在 macOS、Python 3.12、requests 2.34.2 下，用 `uv run` 三次启动独立进程、游客会话及输出目录：
 

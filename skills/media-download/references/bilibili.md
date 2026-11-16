@@ -1,11 +1,6 @@
----
-name: bilibili-download
-description: 下载、解析或归档 B 站普通投稿视频、指定分 P 和字幕。用户提供 bilibili.com/video、b23.tv 链接或 BV / av 号并要求保存或研究视频内容时使用。
----
-
 # B 站视频下载
 
-使用本仓库 `tools/bilibili_download.py`，由 yt-dlp 负责提取官方媒体地址与下载，FFmpeg 合并音视频，FFprobe 检查实际结果。默认匿名访问，不依赖在线解析站。
+使用本仓库 `skills/media-download/scripts/bilibili_download.py`，由 yt-dlp 负责提取官方媒体地址与下载，FFmpeg 合并音视频，FFprobe 检查实际结果。默认匿名访问，不依赖在线解析站。
 
 ## 运行与输出
 
@@ -14,11 +9,11 @@ description: 下载、解析或归档 B 站普通投稿视频、指定分 P 和�
 - `-o` 必填，必须在工具仓库之外。正式素材、账号凭证和临时 CDN 地址不进入本仓库。
 
 ```sh
-uv run tools/bilibili_download.py "https://www.bilibili.com/video/BVxxxxxxxxxx/" -o "<素材目录>"
-uv run tools/bilibili_download.py "https://www.bilibili.com/video/BVxxxxxxxxxx/?p=2" -o "<素材目录>"
-uv run tools/bilibili_download.py "BVxxxxxxxxxx" --all-parts -o "<素材目录>"
-uv run tools/bilibili_download.py "<链接>" --metadata-only -o "<素材目录>"
-uv run tools/bilibili_download.py "<链接>" --subtitles -o "<素材目录>"
+uv run skills/media-download/scripts/bilibili_download.py "https://www.bilibili.com/video/BVxxxxxxxxxx/" -o "<素材目录>"
+uv run skills/media-download/scripts/bilibili_download.py "https://www.bilibili.com/video/BVxxxxxxxxxx/?p=2" -o "<素材目录>"
+uv run skills/media-download/scripts/bilibili_download.py "BVxxxxxxxxxx" --all-parts -o "<素材目录>"
+uv run skills/media-download/scripts/bilibili_download.py "<链接>" --metadata-only -o "<素材目录>"
+uv run skills/media-download/scripts/bilibili_download.py "<链接>" --subtitles -o "<素材目录>"
 ```
 
 同一命令可接多个链接。支持完整普通投稿链接、BV / av 号和 b23.tv 短链；默认只下指定的 P，无 `p` 参数时下 P1。`--all-parts` 显式下载该投稿全部分 P，不扩展到 UP 主主页或推荐合集。番剧、直播、互动视频和付费内容不在此入口的支持范围。
@@ -38,6 +33,6 @@ uv run tools/bilibili_download.py "<链接>" --subtitles -o "<素材目录>"
 - 重跑先校验已完成归档并跳过；损坏或缺失则报错。`--force` 用于用户要求修复、重下或补取字幕时替换该分 P 的下载文件。
 - 未完成下载保留 yt-dlp 的 `.part` 等文件，下次可续传；媒体 URL 过期或服务器不支持 Range 时可能重下。`--metadata-only` 单独写 `metadata-preview.json`，不覆盖下载进度。
 - 标准输出每个分 P 一行 JSON，状态为 `downloaded`、`skipped`、`metadata` 或 `failed`；日志在标准错误。退出码 0 表示全部成功或跳过，1 表示有下载失败，2 表示参数或本地依赖错误。
-- 提取失败先检查 yt-dlp 更新，`uv run --upgrade-package yt-dlp tools/bilibili_download.py …`。412、验证码、登录要求或 403 应报告实际错误，不推断视频已删除。优先检查 [上游问题](https://github.com/yt-dlp/yt-dlp/issues?q=bilibili)，必要时用已连接浏览器核对页面。
+- 提取失败先检查 yt-dlp 更新，`uv run --upgrade-package yt-dlp skills/media-download/scripts/bilibili_download.py …`。412、验证码、登录要求或 403 应报告实际错误，不推断视频已删除。优先检查 [上游问题](https://github.com/yt-dlp/yt-dlp/issues?q=bilibili)，必要时用已连接浏览器核对页面。
 
-选型依据及验证边界见 [下载器选型](references/tool-selection.md)。
+选型依据及验证边界见 [下载器选型](bilibili-tool-selection.md)。

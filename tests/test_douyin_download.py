@@ -10,7 +10,7 @@ try:
 except ModuleNotFoundError:
     raise unittest.SkipTest('该独立脚本的测试需要 requests；使用 uv run --with requests python -m unittest discover -s tests -v')
 
-SPEC = importlib.util.spec_from_file_location('douyin_download', Path(__file__).resolve().parents[1] / 'tools/douyin_download.py')
+SPEC = importlib.util.spec_from_file_location('douyin_download', Path(__file__).resolve().parents[1] / 'skills/media-download/scripts/douyin_download.py')
 dl = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(dl)
 IDENT = '7680458809420405860'

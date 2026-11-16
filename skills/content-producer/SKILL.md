@@ -25,6 +25,7 @@ description: 把一个选题、产品更新或已有内容转成合适的创作�
 | 理解带数据与来源的口播知识 | `skills/knowledge-video-workflow/SKILL.md` | 事实追溯、实际配音时长、字幕对齐 |
 | 看到产品操作、动态机制或经过剪辑的素材 | `skills/motion-video-workflow/SKILL.md` | 用真实画面和动作呈现结果 |
 | 给已有视频制作配音、配乐、音效或混音 | `skills/video-audio-workflow/SKILL.md` | 按声音职责选材、实测落点、分轨处理与最终试听 |
+| 保存视频、音频或平台图集作为素材 | `skills/media-download/SKILL.md` | 按来源选择工具，核对媒体类型、下载范围与实际文件 |
 | 将已完成的文章放入公众号草稿 | `skills/wechat-publish/SKILL.md` | 用户明确要求创建草稿后执行 |
 
 多个交付共用事实与原始素材，各自采用适合媒介的叙事。文章转视频时重新选择能被看见的动作；视频转图文时重新选择有信息价值的静帧。避免逐段搬运和为所有渠道生成相同内容。

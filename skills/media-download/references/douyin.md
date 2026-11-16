@@ -1,11 +1,6 @@
----
-name: douyin-download
-description: Use when a user asks to download, archive, parse, or save Douyin videos, image posts, favorites, or provides a douyin.com / v.douyin.com link.
----
+# 抖音视频与图集
 
-# Douyin Download
-
-优先使用本仓库的 `tools/douyin_download.py` 保存公开普通视频和静态图集。它读取移动分享页中的作品数据，在内存中保留网站下发的游客会话，不读取浏览器登录 Cookie，不依赖解析站、签名服务或远程调试。
+优先使用本仓库的 `skills/media-download/scripts/douyin_download.py` 保存公开普通视频和静态图集。它读取移动分享页中的作品数据，在内存中保留网站下发的游客会话，不读取浏览器登录 Cookie，不依赖解析站、签名服务或远程调试。
 
 ## 输出与运行环境
 
@@ -17,8 +12,8 @@ description: Use when a user asks to download, archive, parse, or save Douyin vi
 ## 下载单条或多条作品
 
 ```sh
-uv run tools/douyin_download.py single "https://www.douyin.com/note/作品ID" -o "<OUTPUT_DIR>"
-uv run tools/douyin_download.py single "https://www.douyin.com/video/作品ID" -o "<OUTPUT_DIR>"
+uv run skills/media-download/scripts/douyin_download.py single "https://www.douyin.com/note/作品ID" -o "<OUTPUT_DIR>"
+uv run skills/media-download/scripts/douyin_download.py single "https://www.douyin.com/video/作品ID" -o "<OUTPUT_DIR>"
 ```
 
 同一个 `single` 命令可接多个链接，也接受一段包含链接的分享文本、`modal_id` 作品链接和纯作品 ID。分享短链会先跟随官方重定向。主页、收藏列表不能当作单作品输入。
@@ -26,7 +21,7 @@ uv run tools/douyin_download.py single "https://www.douyin.com/video/作品ID" -
 只获取元数据和媒体数量：
 
 ```sh
-uv run tools/douyin_download.py single "<作品链接>" --metadata-only -o "<OUTPUT_DIR>"
+uv run skills/media-download/scripts/douyin_download.py single "<作品链接>" --metadata-only -o "<OUTPUT_DIR>"
 ```
 
 行为与结果：
@@ -52,7 +47,7 @@ uv run tools/douyin_download.py single "<作品链接>" --metadata-only -o "<OUT
 
 ## 收藏与其他工具
 
-- 本脚本不枚举收藏或主页。若用户要求批量收藏，先读取 [工具核验记录](references/tool-status.md) 并检查当前机器是否具备另外的枚举工具；不能假装单作品命令已支持收藏。
+- 本脚本不枚举收藏或主页。若用户要求批量收藏，先读取 [工具核验记录](douyin-tool-status.md) 并检查当前机器是否具备另外的枚举工具；不能假装单作品命令已支持收藏。
 - 历史 `douyin-dl` 是独立工具，源码不在本仓库。只有确认本机命令和源码存在，才按其 README 运行 `doctor`、`favorites` 等；历史 Windows 路径不代表当前机器已安装。用户明确要求完整归档时才能使用其 `--all`，否则先预览并限定数量。
 - yt-dlp 的抖音 `/note/` 与 TikTok 图集支持不同，403 或 Fresh cookies 也不能直接解释为作品不存在。候选工具要做实际下载验证，README 功能表不能充当成功证据。
 - 不绕过付费、私密、已删除等访问控制；遇到需要用户登录或完成验证码的页面应报告具体状态。
