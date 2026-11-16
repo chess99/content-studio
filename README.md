@@ -84,6 +84,7 @@ python3 tools/sync_vendor_skills.py hyperframes --locked
 - `tools/semantic_timing.mjs`：导入绑定音频版本的词级证据，将字幕和语义关键点解析为秒/帧；见 [口播时间戳](skills/video-audio-workflow/references/speech-timing.md)。
 - `chatgpt-imagegen`：供缺少原生生图能力的环境使用的兼容入口；有原生工具时优先使用原生能力。
 - `douyin-download`：通过 `uv run tools/douyin_download.py single "<作品链接>" -o "<素材目录>"` 下载公开普通视频与静态图集，无需导出登录 Cookie；支持重复运行校验与图集缺失文件续下。
+- [bilibili-download](skills/bilibili-download/SKILL.md)：通过 `uv run tools/bilibili_download.py "<投稿链接或 BV 号>" -o "<外部素材目录>"` 下载 B 站普通投稿；支持指定或全部分 P、音视频合并、可选字幕及归档校验。
 
 本地转换、检查和预览可以直接执行。创建平台草稿、公开发布各自遵循明确授权；密钥、登录态和模型缓存不进入 Git。
 
