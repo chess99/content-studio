@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""生成视频技术报告和带时间码的抽帧联系表；无需在线服务。"""
+"""生成视频技术报告、单遍 FFmpeg 场景关键帧与带时间码的抽帧联系表；无需在线服务。"""
 from __future__ import annotations
+
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+from fractions import Fraction
 import json
 import math
-from fractions import Fraction
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 
@@ -108,13 +111,103 @@ def cue_samples(cues: dict, duration: float, fps: float) -> list[dict]:
     return result
 
 
+def throttle_and_cap_frames(candidates: list[tuple[float, Path]], *,
+                            min_interval: float = 3.0, max_frames: int = 16) -> list[tuple[float, Path]]:
+    """按最小时间间隔节流并限制最大关键帧数量，保留时间分布均匀性。"""
+    if not candidates or max_frames <= 0:
+        return []
+    filtered: list[tuple[float, Path]] = []
+    for ts, path in sorted(candidates, key=lambda x: x[0]):
+        if not filtered or (ts - filtered[-1][0]) >= min_interval:
+            filtered.append((ts, path))
+    if len(filtered) <= max_frames:
+        return filtered
+    if max_frames == 1:
+        return [filtered[0]]
+    # Uniformly downsample across the timeline while keeping first and last frames.
+    last_idx = len(filtered) - 1
+    indices = sorted({round(i * last_idx / (max_frames - 1)) for i in range(max_frames)})
+    return [filtered[i] for i in indices]
+
+
+def extract_keyframes(video: Path, output_dir: Path, *, duration: float | None = None,
+                      scene_threshold: float = 0.12, min_interval: float = 3.0,
+                      max_frames: int = 16, width: int = 1280) -> list[dict]:
+    """单遍 FFmpeg 场景变化抽帧 + 最小间隔节流 + 均匀兜底，输出高清关键帧供 OCR/审片。"""
+    video = video.resolve()
+    output_dir = output_dir.resolve()
+    output_dir.mkdir(parents=True, exist_ok=True)
+    if duration is None:
+        meta = probe(video)
+        duration = float(meta.get('format', {}).get('duration') or 0)
+    if duration <= 0:
+        raise ValueError('无法读取有效视频时长')
+
+    # Single-pass scene detection on 1 fps downsampled stream (fast + catches PPT/chart switches).
+    with tempfile.TemporaryDirectory(prefix='content-studio-scene-') as tmp:
+        tmp_dir = Path(tmp)
+        vf = (f"fps=1,select='eq(n\\,0)+gt(scene\\,{scene_threshold})',"
+              f"scale='min({width},iw)':-2,showinfo")
+        proc = subprocess.run(
+            ['ffmpeg', '-v', 'info', '-nostdin', '-i', str(video),
+             '-vf', vf, '-vsync', 'vfr', str(tmp_dir / 'raw_%04d.jpg')],
+            capture_output=True, text=True, check=False,
+        )
+        if proc.returncode != 0:
+            raise RuntimeError(f"场景抽帧失败：{proc.stderr.strip()[-1000:]}")
+        timestamps = [float(m.group(1)) for m in re.finditer(r'pts_time:([0-9]+(?:\.[0-9]+)?)', proc.stderr)]
+        raw_files = sorted(tmp_dir.glob('raw_*.jpg'))
+        candidates = list(zip(timestamps, raw_files))
+        selected = throttle_and_cap_frames(candidates, min_interval=min_interval, max_frames=max_frames)
+
+        # Fallback: if talking-head video had <4 scene cuts, do single-pass uniform sampling.
+        if len(selected) < min(4, max_frames):
+            fallback_count = min(max_frames, max(6, int(duration // 25) + 4))
+            interval = max(min_interval, duration / fallback_count)
+            fb_dir = tmp_dir / 'fallback'
+            fb_dir.mkdir()
+            fb_vf = f"fps=1/{interval:.3f},scale='min({width},iw)':-2,showinfo"
+            fb_proc = subprocess.run(
+                ['ffmpeg', '-v', 'info', '-nostdin', '-i', str(video),
+                 '-vf', fb_vf, '-frames:v', str(fallback_count), str(fb_dir / 'fb_%04d.jpg')],
+                capture_output=True, text=True, check=False,
+            )
+            if fb_proc.returncode != 0:
+                raise RuntimeError(f"均匀兜底抽帧失败：{fb_proc.stderr.strip()[-1000:]}")
+            fb_ts = [float(m.group(1)) for m in re.finditer(r'pts_time:([0-9]+(?:\.[0-9]+)?)', fb_proc.stderr)]
+            fb_files = sorted(fb_dir.glob('fb_*.jpg'))
+            selected = list(zip(fb_ts, fb_files))[:max_frames]
+
+        results: list[dict] = []
+        for idx, (ts, src) in enumerate(selected, 1):
+            dest = output_dir / f'frame-{idx:03d}-{int(round(ts)):04d}s.jpg'
+            dest.write_bytes(src.read_bytes())
+            results.append({'index': idx, 'timestamp': round(ts, 2), 'path': str(dest), 'name': dest.name})
+        return results
+
+
 def contact_sheet(video: Path, output: Path, duration: float, count: int,
                   times: list[float] | None = None) -> list[float]:
-    times = sample_times(duration, count) if times is None else times
+    """构建带时间码的联系表：均匀抽帧走单遍 FFmpeg，任意 cue 时间点走并发抽取。"""
+    if times is None:
+        times = sample_times(duration, count)
+        # Fast single-pass uniform extraction for contact sheet.
+        cols = 3
+        rows = math.ceil(len(times) / cols)
+        fps_expr = f"{len(times)}/{max(duration, 0.1):.6f}"
+        vf = (f"fps={fps_expr},scale=480:270:force_original_aspect_ratio=decrease,"
+              f"pad=480:270:(ow-iw)/2:(oh-ih)/2:color=0x18201f,setsar=1,"
+              f"tile={cols}x{rows}")
+        run(['ffmpeg', '-v', 'error', '-nostdin', '-i', str(video),
+             '-vf', vf, '-frames:v', '1', str(output)])
+        return times
+
     with tempfile.TemporaryDirectory(prefix='content-studio-frames-') as folder:
         temporary = Path(folder)
-        for i, second in enumerate(times):
-            label = temporary / 'timestamp.ppm'
+
+        def render_one(item: tuple[int, float]) -> None:
+            i, second = item
+            label = temporary / f'timestamp_{i:03}.ppm'
             timestamp_ppm(second, label)
             vf = ("[0:v:0]scale=480:270:force_original_aspect_ratio=decrease,"
                   "pad=480:270:(ow-iw)/2:(oh-ih)/2:color=0x18201f,setsar=1[frame];"
@@ -122,6 +215,10 @@ def contact_sheet(video: Path, output: Path, duration: float, count: int,
             run(['ffmpeg', '-v', 'error', '-nostdin', '-ss', str(second), '-i', str(video),
                  '-i', str(label), '-filter_complex', vf, '-map', '[out]', '-frames:v', '1',
                  str(temporary / f'{i:03}.png')])
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            list(pool.map(render_one, enumerate(times)))
+
         run(['ffmpeg', '-v', 'error', '-nostdin', '-framerate', '1', '-i', str(temporary / '%03d.png'),
              '-vf', f'tile=3x{math.ceil(len(times) / 3)}', '-frames:v', '1', str(output)])
     return times
