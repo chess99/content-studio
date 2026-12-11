@@ -1,26 +1,25 @@
 ---
 name: media-download
-description: 下载、解析或归档在线视频、音频与社交平台图集，按来源选择 yt-dlp 或专用下载器。用于 YouTube、B站、抖音等媒体链接的保存与素材获取，不用于普通文档或附件下载。
+description: 下载、归档在线视频/图集并一键蒸馏为 AI 可读的研究证据包（口播转写 + 场景关键帧 + macOS Vision OCR）。用于抖音、B站、YouTube 等媒体素材获取与博主内容研究。
 ---
 
-# 媒体下载
+# 媒体下载与研究蒸馏
 
-先判断来源和媒体类型，再选择下载工具。共用此入口，平台特有参数、故障与工具选择放在按需读取的参考中。
+按来源选择下载器，下载后可一键运行 `tools/media_digest.py` 将视频批量蒸馏为紧凑的 `digest.md` 与 `bundle.md`（供 AI 一次通读，替代直接喂原始视频）。
 
-## 选择工具
+## 快速路由
 
-| 来源或需求 | 工具与参考 | 选择依据 |
-|---|---|---|
-| 抖音普通视频、静态图集、分享短链 | `scripts/douyin_download.py`，读取 [抖音下载](references/douyin.md) | 使用公开移动分享页与内存游客会话，图集按原顺序保存；yt-dlp 的抖音支持有已验证缺口 |
-| B 站普通投稿、指定或全部分 P | `scripts/bilibili_download.py`，读取 [B 站下载](references/bilibili.md) | 封装 yt-dlp，保留分 P 选择、稳定目录与归档校验 |
-| YouTube 等其他在线媒体 | 直接调用 yt-dlp，读取 [通用下载](references/yt-dlp.md) | 复用上游提取器和参数，不为每个站点添加脚本 |
+| 来源 / 需求 | 命令与参考 |
+|---|---|
+| 抖音单作品、图集、分享短链或带 `vid=`/`modal_id=` 的主页链接 | `uv run skills/media-download/scripts/douyin_download.py single "<链接或ID>" -o "<OUTPUT_DIR>"`（详见 [抖音下载](references/douyin.md)） |
+| B 站单稿 / 全部分 P | `uv run skills/media-download/scripts/bilibili_download.py "<链接或BV>" -o "<OUTPUT_DIR>"`（详见 [B 站下载](references/bilibili.md)） |
+| B 站 UP 主页 / YouTube 频道或播放列表枚举 | `yt-dlp --ignore-config --flat-playlist --dump-single-json --playlist-end 30 "<主页或列表链接>"`（详见 [通用下载](references/yt-dlp.md)） |
+| 跨合集/跨主题代表性选样 | `python3 tools/media_digest.py "<creator-index.json>" --sample --strategy typical --limit 5` |
+| 视频批量蒸馏为 AI 证据包（单遍抽帧 + Vision OCR + Apple Silicon ASR） | `python3 tools/media_digest.py "<MEDIA_DIR>" -o "<RESEARCH_DIR>"` |
 
-链接所属平台不明确时先检查最终来源；批量请求先核对枚举范围。是否支持某个站点、格式与账号，以当前工具和实际下载结果为准。新增来源先尝试已有工具；确有稳定缺口时，才在本 skill 内加入专用处理。
+## 约束与验收
 
-## 输出与验收
-
-- 优先采用调用方提供的 `TOPIC_DIR`、`CONTENT_ROOT`，未提供时可定位同级 `../content`；写入前读取实际内容库的 `AGENTS.md`，由它确定素材目录。用户指定临时研究目录时沿用该目录，不把正式素材留在工具仓库。
-- 以下参考的命令从本 skill 所属仓库根目录运行；从其他目录调用时使用脚本绝对路径。两个内部脚本使用 Python ≥3.10，`uv run` 按各自声明准备依赖；视频合并和流检查使用 FFmpeg / FFprobe。
-- 默认不扩展到主页、收藏或整份播放列表。批量下载只处理用户指定的范围；需要登录时使用已授权的登录态，不默认扫描浏览器或导出凭证。
-- 核对实际媒体类型、数量、顺序、时长和音轨，记录稳定来源页面与保存方式。封面或背景音乐下载成功不能当作完整视频或图集成功。
-- 遇到验证码、付费或权限限制，报告实际状态；不绕过访问控制。提取错误先检查当前版本，再按对应参考使用已连接浏览器或其他已验证工具。
+- **外部输出边界**：优先采用 `TOPIC_DIR` / `CONTENT_ROOT`；未提供时定位同级 `../content`，遵循其 `AGENTS.md`（研究类放入 `research/YYYYMMDD-<slug>/`）。严禁将正式素材、模型权重或凭证写入本工具仓库。
+- **PATH 提醒**：非交互 shell 中如提示 `uv: command not found`，先追加 `export PATH="/Users/zcs/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"`。
+- **抖音主页说明**：抖音公开移动分享页对未登录主页存在前端风控，单作品下载器支持带 `?vid=` / `modal_id=` 的链接及批量 ID 列表；需要批量研究某博主时，先通过浏览器/列表拿到作品 ID，再用 `douyin_download.py single <id1> <id2> ...` 限流归档并交给 `tools/media_digest.py` 蒸馏。
+- **完整性护栏**：`complete: true` 仅在媒体流校验（FFprobe）与 SHA-256 记录完成后写入；封面或纯音频不得冒充视频。遇到验证码或权限限制直接报告实际状态，不绕过访问控制。

@@ -51,7 +51,7 @@ def id_from_url(url: str) -> str | None:
     if match:
         return match.group(1)
     query = parse_qs(parts.query)
-    for key in ('modal_id', 'aweme_id', 'item_id'):
+    for key in ('modal_id', 'aweme_id', 'item_id', 'vid'):
         value = query.get(key, [''])[0]
         if re.fullmatch(r'\d{15,22}', value):
             return value
@@ -297,17 +297,24 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='command', required=True)
     single = sub.add_parser('single', help='下载一条或多条公开作品；每个作品按完整 ID 独立归档')
-    single.add_argument('urls', nargs='+', help='抖音链接、分享文本或作品 ID')
+    single.add_argument('urls', nargs='*', help='抖音链接、分享文本或作品 ID')
+    single.add_argument('--urls-file', type=Path, help='每行一条链接或作品 ID 的清单文件')
     single.add_argument('-o', '--output', required=True, type=Path, help='调用方提供的素材目录')
     single.add_argument('--metadata-only', action='store_true', help='只保存媒体数量等元数据，不下载文件')
     single.add_argument('--force', action='store_true', help='重新下载并替换该作品已保存的媒体')
     single.add_argument('--attempts', type=int, default=3, choices=range(1, 6), help='每个官方分享域名的最大请求次数')
     args = parser.parse_args(argv)
+    inputs = list(args.urls)
+    if args.urls_file:
+        inputs.extend(s for line in args.urls_file.expanduser().read_text(encoding='utf-8').splitlines()
+                      if (s := line.strip()) and not s.startswith('#'))
+    if not inputs:
+        parser.error('请提供至少一条链接、作品 ID 或 --urls-file')
     session = requests.Session()
     session.headers.update({'User-Agent':UA, 'Referer':'https://www.douyin.com/', 'Accept-Language':'zh-CN,zh;q=0.9'})
     failed = False
     try:
-        for text in args.urls:
+        for text in inputs:
             try:
                 result = download_one(session, text, args.output.resolve(), force=args.force,
                                       metadata_only=args.metadata_only, attempts=args.attempts)
