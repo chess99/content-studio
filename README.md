@@ -11,16 +11,15 @@
 | 博客、公众号、深度长文 | [长文工作流](skills/longform-workflow/SKILL.md) |
 | 小红书、抖音图片轮播 | [图文工作流](skills/image-post-workflow/SKILL.md) |
 | 信息图、机制图、知识漫画 | [视觉叙事](skills/visual-storytelling/SKILL.md) |
-| 产品宣传片、软件演示、自由动效、素材剪辑 | [动态视频](skills/motion-video-workflow/SKILL.md) |
-| 整段录音配 SRT、实拍与代码动效混剪、数据图解 | [连续镜头制作](apps/knowledge-video-factory/docs/STAGE.md) |
-| 带来源、配音与字幕的知识视频 | [知识视频](skills/knowledge-video-workflow/SKILL.md) |
+| 知识讲解、产品演示、资讯视频和素材剪辑 | [视频制作](skills/motion-video-workflow/SKILL.md) |
+| 整段录音配 SRT、连续数据图解、已有知识工厂工程 | [知识工厂](skills/knowledge-video-workflow/SKILL.md) · [连续镜头](apps/knowledge-video-factory/docs/STAGE.md) |
 | 视频配音、配乐、音效、混音与声音检查 | [视频声音](skills/video-audio-workflow/SKILL.md) |
 | 下载原始视频、音频或社交平台图集 | [媒体下载](skills/media-download/SKILL.md) |
 | 预览并创建公众号草稿 | [公众号发布](skills/wechat-publish/SKILL.md) |
 
 可以直接描述目标和提供材料，由 Agent 选择对应入口。单项修改沿用原有文件与工程。
 
-创作入口支持三种起点。只有需求时，由创意策划完成受众判断、传播主张和概念；已有概念时，细化叙事与导演设计；已有分镜或镜头要求时，直接制作。你可以从任一层开始，无需先学习专业术语。完整视频的独立审片检查实际成片与任务目标，评分用于定位问题。
+创作入口支持三种起点。只有需求时，由创意策划完成受众判断、传播主张和概念；已有概念时，细化叙事与导演设计；已有分镜或镜头要求时，直接制作。你可以从任一层开始，无需先学习专业术语。新视频沿用一条制作主线：先用一个关键镜头试出表达，再给每个镜头选择真实素材、程序动效或按需生成。保留可单镜替换的源工程；完整视频看实际成片，评分仅用于定位问题。
 
 ## 工作区与内容
 
@@ -54,9 +53,9 @@ python3 tools/workspace_doctor.py --repair-links
 
 脚本保留真实目录，只修复软链。Windows 需支持 Git 软链检出及创建软链，必要时启用开发者模式。`.agents/skills/` 是发现入口，`.claude/skills` 和 `.catpaw/skills` 复用它。
 
-视频先按[要展示的变化](skills/motion-video-workflow/references/production.md)选择每镜所需的实拍、程序动画与生成素材。已有录音可直接导入。需要付费语音与字词对齐时可选[火山 3.0](skills/video-audio-workflow/references/volcengine.md)。
+视频先按[要展示的变化](skills/motion-video-workflow/references/production.md)选择每镜所需的实拍、程序动画与生成素材。已有录音可直接导入。豆包语音 3.0 支持[单段试音](skills/video-audio-workflow/SKILL.md)和[知识工厂逐场配音](skills/video-audio-workflow/references/volcengine.md)。
 
-按任务安装应用依赖即可。动态视频的快速上手与渲染命令见 [motion-video](apps/motion-video/README.md)；知识视频见 [knowledge-video-factory](apps/knowledge-video-factory/README.md)；公众号排版见 [wx-publisher](apps/wx-publisher/README.md)。
+按任务安装应用依赖即可。视频动效与剪辑的快速上手与渲染命令见 [motion-video](apps/motion-video/README.md)；知识视频见 [knowledge-video-factory](apps/knowledge-video-factory/README.md)；公众号排版见 [wx-publisher](apps/wx-publisher/README.md)。
 
 ## 上游能力
 

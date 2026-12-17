@@ -48,11 +48,28 @@ export function createTiming({audio, speechText, transcript, provider, durationS
   if (typeof provider !== 'string' || !provider.trim() || typeof speechText !== 'string' || !spokenKey(speechText)) {
     fail('需要转写服务名称和实际口播文本。');
   }
-  const words = transcriptWords(transcript);
+  const audioSha256 = sha256(audio), speechTextSha256 = sha256(speechText);
+  let words, effectiveProvider = provider;
+  if (transcript?.kind === 'tts-alignment') {
+    if (transcript.model !== 'doubao-seed-tts-3.0' || transcript.unit !== 'seconds'
+      || transcript.audioSha256 !== audioSha256 || transcript.inputSha256 !== speechTextSha256) {
+      fail('豆包对齐文件的模型、时间单位、音频或稿件摘要不匹配；请使用同一次合成的文件。');
+    }
+    if (provider !== 'doubao-seed-tts-3.0' || !Array.isArray(transcript.alignment)
+      || transcript.alignment.some(segment => !Array.isArray(segment?.words)
+        || segment.words.some(word => typeof word?.word !== 'string'))) {
+      fail('豆包合成对齐格式或 provider 无效。');
+    }
+    words = transcript.alignment.flatMap(segment => segment.words)
+      .filter(word => spokenKey(word.word))
+      .map(word => ({text: word.word, start: word.startTime, end: word.endTime}));
+    effectiveProvider = 'doubao-seed-tts-3.0:provider-alignment';
+  } else {
+    words = transcriptWords(transcript);
+  }
   const index = indexWords(words, durationSeconds);
   if (index.text !== spokenKey(speechText)) fail('转写与口播文本不一致；请核对漏词、数字及术语后重新导入。');
-  return {schemaVersion: 1, provider, audioSha256: sha256(audio),
-    speechTextSha256: sha256(speechText), durationSeconds, words};
+  return {schemaVersion: 1, provider: effectiveProvider, audioSha256, speechTextSha256, durationSeconds, words};
 }
 
 export async function loadTiming(timingPath, audioFile, speechText) {
