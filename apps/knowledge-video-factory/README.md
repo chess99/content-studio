@@ -2,6 +2,8 @@
 
 面向抖音、小红书、B 站等平台的可复用知识视频生产骨架。引擎负责可追溯脚本、结构化分镜、配音、字幕、渲染与质检；账号品牌来自外部内容资产仓库，具体项目可选择财经编辑式等视觉预设。
 
+已有录音或 SRT，想在同一段口播里切换录屏、数据与程序动画，先看 [连续镜头](docs/STAGE.md)。支持本地 TSX、按字幕或词级事件切镜、无旁白段、单帧预览和 ProRes 4444 图层导出。中文配音可选 [火山 Seed TTS 3.0](../../skills/video-audio-workflow/references/volcengine.md)。
+
 当前版本已经跑通第一条 1080×1920 样片，包含可追溯资料、脚本、分镜、Fish Audio 中文配音、Remotion 动画、字幕、响度标准化、自动质检、工程预览封面和发布文案。流程不会自动发布内容。
 
 ## 生产流程
@@ -120,7 +122,7 @@ node scripts/render-project.mjs --project-dir $videoDir --final
 node scripts/qa-video.mjs --project-dir $videoDir --final
 ```
 
-预览与正式版都会通过共享声音工具进行双遍响度处理，并测量最终 AAC 的响度和 true peak。每次保留 `renders/audio-<mode>-<版本>/` 下的分轨、master 与混音报告，`renders/<mode>-audio-review.json` 绑定最终成片哈希。质检检查报告版本、尺寸、编码、时长、字幕时间、来源、黑帧与音量，并从每个场景抽取一张截图到 `tmp/qa/`。
+预览与正式版都会通过共享声音工具进行双遍响度处理，并测量最终 AAC 的响度和 true peak。每次保留 `renders/audio-<mode>-<版本>/` 下的分轨、master 与混音报告，`renders/<mode>-audio-review.json` 绑定最终成片哈希。质检检查报告版本、尺寸、编码、时长、字幕时间、来源、黑帧与音量，并从每个镜头或模板场景抽取一张截图到 `tmp/qa/`。
 
 需要配乐、动作音效或环境声时，在外部项目根目录添加 `audio-plan.json`，时长与 fps 取准备后的实际时间线。渲染器自动将原视频中的人声接入计划，再按真实活动区间给背景让位。计划只填写背景与音效，避免重复声明人声；未提供计划时继续使用原有配音。声音计划与试听步骤见 [视频声音工作流](../../skills/video-audio-workflow/SKILL.md)。也可单独调用共享工具给已有视频制作新声音版本。
 

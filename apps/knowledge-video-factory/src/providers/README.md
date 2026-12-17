@@ -1,6 +1,8 @@
 # 外部服务适配层
 
-当前已实现四个中文 TTS 路径：
+当前中文 TTS 路径如下。
+
+- [火山 Seed TTS 3.0](../../../../skills/video-audio-workflow/references/volcengine.md) 可按场生成 WAV 与词级时间戳。默认离线列计划，付费请求须显式开启。
 
 - Fish Audio：正式默认路径，支持官方直连与 OpenRouter；逐场景生成，配置来自项目 `config.json`。`--transport`、项目 `voice.transport`、本机 `~/.config/content-studio/voice.json` 依次决定接入路径。直连凭证来自环境变量或 app `.env`；OpenRouter 还支持显式密钥文件和本机配置的文件引用。
 - Qwen3-TTS 0.6B：离线、零调用费兜底；通过独立 `.venv-qwen` 环境运行。

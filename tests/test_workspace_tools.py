@@ -21,6 +21,19 @@ class VendorTests(unittest.TestCase):
         self.root_patch.start()
         self.addCleanup(self.root_patch.stop)
 
+    def test_digest_ignores_text_checkout_eol_but_preserves_binary(self):
+        directory = self.root / 'source-eol'
+        directory.mkdir()
+        text = directory / 'SKILL.md'
+        binary = directory / 'asset'
+        text.write_bytes(b'a\nb\n')
+        binary.write_bytes(b'\0\r\n')
+        original = vendor.tree_digest(directory)
+        text.write_bytes(b'a\r\nb\r\n')
+        self.assertEqual(vendor.tree_digest(directory), original)
+        binary.write_bytes(b'\0\n')
+        self.assertNotEqual(vendor.tree_digest(directory), original)
+
     def test_destinations_cannot_replace_repository_or_escape_vendor(self):
         for destination in ('.', 'vendor', 'tools', '../escape'):
             with self.assertRaises(ValueError):

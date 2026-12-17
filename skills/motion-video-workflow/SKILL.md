@@ -9,12 +9,15 @@ description: 制作或修改产品宣传片、软件演示、自由动效、机�
 
 只有题材、目标或感觉，尚无可制作概念时，先使用 `skills/creative-direction/SKILL.md`；已有概念但缺少观看过程时，只读取其 `references/video-treatment.md`。带着选定主张、证据、概念和段落进展回到本工作流。用户已指定分镜、镜头卡或局部修改时直接制作。
 
+新做视频先读 [视频制作判断](references/production.md)，按要证明的内容为每镜选择实拍、代码、分层美术或视频模型。用户只给录音、字幕或原理也能从对象和状态变化开始。已有工程局部修订沿用原路径。
+
 ## 起点与路径
 
 确定 `TOPIC_DIR`，读取内容仓库的 `AGENTS.md` 和 `brand/BRAND.md`。正式工程位于 `TOPIC_DIR/video/` 下；沿用已有工程结构，新建 HTML 工程使用 `video/project/`。产品仓库仅作素材与组件来源，视频制作不修改产品本身。
 
 | 已有材料 / 目标 | 路径 |
 |---|---|
+| 录音 + SRT、多镜头连续机制、实拍叠加程序动画 | [连续镜头](../../apps/knowledge-video-factory/docs/STAGE.md)，走知识视频引擎的来源与审核流程 |
 | 软件仓库、真实页面、版本更新 | 读取 [产品演示](references/product-demo.md) |
 | 自由动效、概念解释、动态信息图 | 读取 [HTML 视频](references/html-video.md) |
 | 录屏、口播、实拍片段、已有成片 | 读取 [素材剪辑](references/footage.md) |

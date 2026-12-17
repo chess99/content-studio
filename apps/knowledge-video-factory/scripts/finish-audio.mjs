@@ -8,10 +8,10 @@ import {promisify} from 'node:util';
 const exec=promisify(execFile);
 const audioTools=resolve(import.meta.dirname,'../../../tools/video_audio.py');
 async function run(args){
-  await exec(process.env.PYTHON??'python3',[audioTools,...args],{maxBuffer:16*1024*1024});
+  await exec(process.env.PYTHON??(process.platform==='win32'?'python':'python3'),[audioTools,...args],{maxBuffer:16*1024*1024});
 }
 
-export async function finishAudio({video,output,projectDir,mode,duration,fps}){
+export async function finishAudio({video,output,projectDir,mode,duration,fps,hasVoice=true}){
   const audioDir=join(dirname(output),`audio-${mode}-${Date.now()}`);
   const audioPlan=join(projectDir,'audio-plan.json');
   if(existsSync(audioPlan)){
@@ -19,7 +19,7 @@ export async function finishAudio({video,output,projectDir,mode,duration,fps}){
     if(!Number.isFinite(plan.duration)||Math.abs(plan.duration-duration)>1/fps||plan.fps!==fps){
       throw new Error('audio-plan.json 的时长、帧率须与准备好的时间线一致。');
     }
-    await run(['mix',audioPlan,'--voice',video,'--output-dir',audioDir]);
+    await run(['mix',audioPlan,...(hasVoice?['--voice',video]:[]),'--output-dir',audioDir]);
   }else{
     await run(['normalize',video,'--output-dir',audioDir]);
   }

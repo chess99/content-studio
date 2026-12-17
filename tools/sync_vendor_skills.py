@@ -45,9 +45,9 @@ def repo_path(relative: str) -> Path:
 
 
 def tree_digest(path: Path) -> str:
-    """Hash relative filenames and bytes; ignore generated caches, never follow links."""
+    """Hash in POSIX component order with Git-style LF for text; ignore generated caches, never follow links."""
     digest = hashlib.sha256()
-    for item in sorted(path.rglob("*")):
+    for item in sorted(path.rglob("*"), key=lambda entry: entry.parts):
         relative = item.relative_to(path)
         if any(part in {".git", "__pycache__", "node_modules"} for part in relative.parts) or item.suffix == ".pyc":
             continue
@@ -55,7 +55,10 @@ def tree_digest(path: Path) -> str:
             raise ValueError(f"symlink in vendor source: {relative}")
         if item.is_file():
             digest.update(relative.as_posix().encode() + b"\0")
-            digest.update(hashlib.sha256(item.read_bytes()).digest())
+            data = item.read_bytes()
+            if b"\0" not in data[:8000]:
+                data = data.replace(b"\r\n", b"\n")
+            digest.update(hashlib.sha256(data).digest())
     return digest.hexdigest()
 
 

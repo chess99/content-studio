@@ -26,7 +26,14 @@ def main() -> None:
     root = Path(__file__).resolve().parents[1]
     project_dir, project_key = resolve_project(root, args)
     script = json.loads((project_dir / "script.json").read_text(encoding="utf-8"))
-    output_dir = root / "public" / "generated" / project_key / "audio"
+    config = json.loads((project_dir / "config.json").read_text(encoding="utf-8"))
+    if config.get("gates", {}).get("scriptApproved") is not True:
+        raise ValueError("配音前须审核脚本")
+    script["scenes"] = [s for s in script["scenes"] if "silentFrames" not in s and not s.get("audioFile")]
+    subdirectory = config["voice"].get("audioSubdirectory", "audio")
+    if not subdirectory or Path(subdirectory).name != subdirectory or subdirectory in {".", ".."}:
+        raise ValueError("配音目录无效")
+    output_dir = root / "public" / "generated" / project_key / subdirectory
     output_dir.mkdir(parents=True, exist_ok=True)
 
     pending = [

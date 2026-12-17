@@ -1,6 +1,6 @@
 ---
 name: knowledge-video-workflow
-description: 可追溯知识视频生产工作流。用于把文章、数据或研究主题制作成竖屏知识视频、口播视频、动态图表视频或无真人财经视频，编排 brief、脚本、分镜、配音、字幕、渲染和质检；不用于普通图文或长文。
+description: 用录音与 SRT、数据、实拍和代码动效制作可追溯知识视频。用于把文章、数据或研究主题制作成竖屏知识视频、口播视频、动态图表视频或无真人财经视频，编排 brief、脚本、分镜、配音、字幕、渲染和质检；不用于普通图文或长文。
 ---
 
 # 知识视频工作流
@@ -19,6 +19,8 @@ description: 可追溯知识视频生产工作流。用于把文章、数据或�
 - 内容资产仓库根目录 `brand/BRAND.md`
 
 账号级 `brand/BRAND.md` 约束定位、语气、事实边界和可选身份资产，是唯一默认生效的品牌入口。它不提供固定封面模板。只使用其中明确列出的正式资产，不自动搜索或读取内容资产仓库的 `research/`。`apps/knowledge-video-factory/themes/` 只提供版式、图表和动效预设，不得覆盖内容判断和外部品牌边界。
+
+已有录音与 SRT、同一对象跨句变化、实拍与代码混剪、需要无旁白演示时，读 [连续镜头](../../apps/knowledge-video-factory/docs/STAGE.md)。先把一次操作或一条因果链组织成一个场景。多个切点共用音轨与对象状态。已有录音和无旁白段跳过配音生成，沿用现成字幕先校时间。纯素材或代码镜头可用完整画布。无论采用何种镜头，都先读 [视频制作判断](../motion-video-workflow/references/production.md)。
 
 需要更强的机制表达或动态图解时，按 `skills/motion-video-workflow/references/reference-study.md` 搜索镜头与风格参考。先写清对象、关系和状态怎样变化，再选择注册模板或实现局部自定义镜头。自定义画面仍接收当前工程的来源、数据与实际配音时间线，不直接粘贴上游 demo 的品牌与示意数值。字幕与画面需精确跟随口播时，按 [口播时间戳与语义关键点](../video-audio-workflow/references/speech-timing.md) 导入真实词级证据。没有证据时继续使用加权字幕，并保留估计精度。
 
@@ -39,7 +41,7 @@ VIDEO_DIR = TOPIC_DIR/video/
 1. 填写 `video/input/source.md`、`sources.json` 和必要的数据文件。
 2. 生成并核对 `brief.json`。
 3. 生成带 `sourceIds` 的 `script.json`，等待脚本人工确认。
-4. 选择与主题匹配、且不违反母品牌规则的视觉预设，生成 `storyboard.json`；优先选择工厂注册模板。
+4. 选择与主题匹配、且不违反母品牌规则的视觉预设，生成 `storyboard.json`；按内容选择连续镜头 stage 或已有版式。
 5. 脚本确认后再生成配音、字幕和时间线。
 6. 生成低清预览并运行技术质检。
 7. 按 `skills/creative-direction/references/creative-review.md` 完成独立内容与成片审核，修复关键问题并复核；事实、来源与本引擎门禁继续适用。
@@ -59,6 +61,8 @@ node apps/knowledge-video-factory/scripts/prepare-project.mjs --project-dir "<VI
 node apps/knowledge-video-factory/scripts/render-project.mjs --project-dir "<VIDEO_DIR>"
 node apps/knowledge-video-factory/scripts/qa-video.mjs --project-dir "<VIDEO_DIR>"
 ```
+
+上面第一条只用于 Fish 合成。新项目需要中文表达指令或原生字词时间戳时，根据 [火山配音](../video-audio-workflow/references/volcengine.md) 选用 3.0。自写 TSX 或叠加层按连续镜头说明加 `--with-motion`。
 
 脚本经人工确认并将 `config.json` 的 `gates.scriptApproved` 设为 `true` 后，才运行第一条 Fish 命令；它会把完整逐场景文案发送到 Fish Audio。Fish 是正式默认配音，模型、声线和语速从项目 `config.json` 读取；`s2.1-pro-free` 用于开发和小规模生成，大规模生产可切 `s2.1-pro`。公开声线商用前核实授权。
 

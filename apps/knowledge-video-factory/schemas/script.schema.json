@@ -40,7 +40,8 @@
             "items": {
               "type": "string"
             },
-            "uniqueItems": true
+            "uniqueItems": true,
+            "minItems": 1
           },
           "emphasis": {
             "type": "array",
@@ -103,6 +104,21 @@
               },
               "additionalProperties": false
             }
+          },
+          "audioFile": {
+            "type": "string",
+            "minLength": 1,
+            "description": "项目内已有录音，跳过合成"
+          },
+          "srtFile": {
+            "type": "string",
+            "minLength": 1,
+            "description": "相对于配音起点的字幕段，保留段间空白"
+          },
+          "silentFrames": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "无旁白段总帧数"
           }
         },
         "additionalProperties": true

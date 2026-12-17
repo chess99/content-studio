@@ -58,6 +58,7 @@ def main() -> None:
     script = json.loads((project_dir / "script.json").read_text(encoding="utf-8"))
     if args.sample and args.scene:
         raise ValueError("--sample 与 --scene 不能同时使用。")
+    script["scenes"] = [s for s in script["scenes"] if "silentFrames" not in s and not s.get("audioFile")]
     if not script["scenes"]:
         raise ValueError("脚本没有场景。")
     if args.sample:
@@ -190,7 +191,7 @@ def resolve_voice_settings(
 
 
 def require_script_approval(config: dict) -> None:
-    if not (config.get("gates") or {}).get("scriptApproved", False):
+    if (config.get("gates") or {}).get("scriptApproved") is not True:
         raise RuntimeError("脚本尚未通过人工审核：请先将 config.json 的 gates.scriptApproved 设为 true。")
 
 
