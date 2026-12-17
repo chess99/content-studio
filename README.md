@@ -12,6 +12,7 @@
 | 小红书、抖音图片轮播 | [图文工作流](skills/image-post-workflow/SKILL.md) |
 | 信息图、机制图、知识漫画 | [视觉叙事](skills/visual-storytelling/SKILL.md) |
 | 产品宣传片、软件演示、自由动效、素材剪辑 | [动态视频](skills/motion-video-workflow/SKILL.md) |
+| 整段录音配 SRT、实拍与代码动效混剪、数据图解 | [连续镜头制作](apps/knowledge-video-factory/docs/STAGE.md) |
 | 带来源、配音与字幕的知识视频 | [知识视频](skills/knowledge-video-workflow/SKILL.md) |
 | 视频配音、配乐、音效、混音与声音检查 | [视频声音](skills/video-audio-workflow/SKILL.md) |
 | 下载原始视频、音频或社交平台图集 | [媒体下载](skills/media-download/SKILL.md) |
@@ -52,6 +53,8 @@ python3 tools/workspace_doctor.py --repair-links
 ```
 
 脚本保留真实目录，只修复软链。Windows 需支持 Git 软链检出及创建软链，必要时启用开发者模式。`.agents/skills/` 是发现入口，`.claude/skills` 和 `.catpaw/skills` 复用它。
+
+视频先按[要展示的变化](skills/motion-video-workflow/references/production.md)选择每镜所需的实拍、程序动画与生成素材。已有录音可直接导入。需要付费语音与字词对齐时可选[火山 3.0](skills/video-audio-workflow/references/volcengine.md)。
 
 按任务安装应用依赖即可。动态视频的快速上手与渲染命令见 [motion-video](apps/motion-video/README.md)；知识视频见 [knowledge-video-factory](apps/knowledge-video-factory/README.md)；公众号排版见 [wx-publisher](apps/wx-publisher/README.md)。
 

@@ -54,9 +54,121 @@
                 "type": "string",
                 "minLength": 1,
                 "description": "同场景画面退出的语义关键点"
+              },
+              "overlay": {
+                "type": "boolean"
+              },
+              "burnCaptions": {
+                "type": "boolean"
+              },
+              "shots": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "kind"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+                    },
+                    "kind": {
+                      "enum": [
+                        "image",
+                        "video",
+                        "motion"
+                      ]
+                    },
+                    "frame": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "atSubtitle": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "atCue": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "file": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "role": {
+                      "enum": [
+                        "evidence",
+                        "illustration",
+                        "generated"
+                      ]
+                    },
+                    "sourceId": {
+                      "type": "string"
+                    },
+                    "fit": {
+                      "enum": [
+                        "cover",
+                        "contain"
+                      ]
+                    },
+                    "trimBefore": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "oneOf": [
+                    {
+                      "required": [
+                        "atCue"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "frame"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "atSubtitle"
+                      ]
+                    }
+                  ],
+                  "if": {
+                    "properties": {
+                      "kind": {
+                        "enum": [
+                          "image",
+                          "video"
+                        ]
+                      }
+                    }
+                  },
+                  "then": {
+                    "required": [
+                      "file",
+                      "role",
+                      "sourceId"
+                    ]
+                  }
+                }
               }
             },
-            "additionalProperties": true
+            "additionalProperties": true,
+            "if": {
+              "properties": {
+                "template": {
+                  "const": "stage"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "shots"
+              ]
+            }
           },
           "durationMode": {
             "enum": [

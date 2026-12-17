@@ -20,10 +20,14 @@ const actualDuration = Number(probe.format.duration);
 const expectedDuration = timeline.totalFrames / timeline.fps;
 const expectedScale = mode === "draft" ? 0.5 : 1;
 const audioReportPath = join(projectDir, "renders", `${mode}-audio-review.json`);
-const {report:audioReport,errors,warnings} = await readAudioReview(video,audioReportPath);
+const silentDraft = mode === "draft" && !timeline.scenes.some(s => s.audioPath) && !existsSync(join(projectDir, "audio-plan.json"));
+const {report:audioReport,errors,warnings} = silentDraft ? {report:null, errors:[], warnings:["纯画面预览，未混音"]} : await readAudioReview(video,audioReportPath);
+const [num,den] = (videoStream?.avg_frame_rate ?? "0/1").split("/").map(Number);
+if (!Number.isFinite(num/den) || Math.abs(num/den - timeline.fps) > 0.01) errors.push("帧率与时间线不符");
+if (audioStream && audioStream.codec_name !== "aac") errors.push("音频编码不是 AAC");
 
 if (!videoStream) errors.push("缺少视频流");
-if (!audioStream) errors.push("缺少音频流");
+if (!silentDraft && !audioStream) errors.push("缺少音频流");
 if (videoStream && (videoStream.width !== timeline.width * expectedScale || videoStream.height !== timeline.height * expectedScale)) {
   errors.push(`分辨率异常：${videoStream.width}×${videoStream.height}`);
 }
@@ -41,11 +45,11 @@ for (const scene of timeline.scenes) {
   }
 }
 
-const blackOutput = await run("ffmpeg", ["-hide_banner", "-i", video, "-vf", "blackdetect=d=0.8:pix_th=0.02", "-an", "-f", "null", "NUL"], true, true);
+const blackOutput = await run("ffmpeg", ["-hide_banner", "-i", video, "-vf", "blackdetect=d=0.8:pix_th=0.02", "-an", "-f", "null", "-"], true, true);
 const blackSegments = [...blackOutput.matchAll(/black_start:([\d.]+).*?black_end:([\d.]+)/g)].map((match) => ({start: Number(match[1]), end: Number(match[2])}));
 if (blackSegments.length) warnings.push(`检测到 ${blackSegments.length} 段黑帧候选`);
 
-const volumeOutput = await run("ffmpeg", ["-hide_banner", "-i", video, "-af", "volumedetect", "-vn", "-f", "null", "NUL"], true, true);
+const volumeOutput = silentDraft ? "" : await run("ffmpeg", ["-hide_banner", "-i", video, "-af", "volumedetect", "-vn", "-f", "null", "-"], true, true);
 const meanVolume = Number(volumeOutput.match(/mean_volume:\s*(-?[\d.]+) dB/)?.[1]);
 const maxVolume = Number(volumeOutput.match(/max_volume:\s*(-?[\d.]+) dB/)?.[1]);
 if (Number.isFinite(maxVolume) && maxVolume > -0.5) warnings.push(`音频峰值接近削波：${maxVolume} dB`);
@@ -53,21 +57,24 @@ if (Number.isFinite(meanVolume) && meanVolume < -26) warnings.push(`平均音量
 
 const snapshotDir = join(root, "tmp", "qa", projectKey, mode);
 await mkdir(snapshotDir, {recursive: true});
-for (const scene of timeline.scenes) {
-  const second = (scene.from + Math.round(scene.durationInFrames * 0.52)) / timeline.fps;
-  await run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-ss", second.toFixed(3), "-i", video, "-frames:v", "1", join(snapshotDir, `${scene.id}.png`)]);
+const samples = timeline.scenes.flatMap(scene => (scene.shots ?? [{id:"",from:0,durationInFrames:scene.durationInFrames}])
+  .map(shot => ({
+    frame: scene.from + shot.from + Math.floor(shot.durationInFrames / 2),
+    file: join(snapshotDir, scene.id + (shot.id ? "." + shot.id : "") + ".png"),
+  })));
+for (const sample of samples) {
+  const second = (sample.frame / timeline.fps).toFixed(6);
+  await run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-ss", second, "-i", video,
+    "-frames:v", "1", "-vf", "scale=270:-2", sample.file]);
 }
 
-const montageInputs = timeline.scenes.flatMap((scene) => ["-i", join(snapshotDir, `${scene.id}.png`)]);
-const montageScales = timeline.scenes.map((_, index) => `[${index}:v]scale=270:960[s${index}]`).join(";");
-const montageLayout = timeline.scenes.map((_, index) => `${(index % 4) * 270}_${Math.floor(index / 4) * 960}`).join("|");
-const montageStreams = timeline.scenes.map((_, index) => `[s${index}]`).join("");
-await run("ffmpeg", [
-  "-hide_banner", "-loglevel", "error", "-y",
-  ...montageInputs,
-  "-filter_complex", `${montageScales};${montageStreams}xstack=inputs=${timeline.scenes.length}:layout=${montageLayout}[out]`,
-  "-map", "[out]", "-frames:v", "1", join(snapshotDir, "montage.png"),
-]);
+const montage = join(snapshotDir, "montage.png");
+const columns = Math.min(4, samples.length);
+const height = 2 * Math.round(135 * timeline.height / timeline.width);
+const montageLayout = samples.map((_, i) => (i%columns)*270 + "_" + Math.floor(i/columns)*height).join("|");
+await run("ffmpeg", ["-hide_banner","-loglevel","error","-y",...samples.flatMap(s => ["-i",s.file]),
+  ...(samples.length > 1 ? ["-filter_complex","xstack=inputs=" + samples.length + ":layout=" + montageLayout + ":fill=black"] : []),
+  "-frames:v","1",montage]);
 
 const report = {
   status: errors.length ? "failed" : warnings.length ? "passed-with-warnings" : "passed",
@@ -76,20 +83,21 @@ const report = {
   file: video,
   expected: {duration: expectedDuration, width: timeline.width * expectedScale, height: timeline.height * expectedScale, fps: timeline.fps},
   voice: timeline.voice,
-  actual: {duration: actualDuration, width: videoStream?.width, height: videoStream?.height, videoCodec: videoStream?.codec_name, audioCodec: audioStream?.codec_name, meanVolume, maxVolume,
+  actual: {fps:num/den, duration: actualDuration, width: videoStream?.width, height: videoStream?.height, videoCodec: videoStream?.codec_name, audioCodec: audioStream?.codec_name, meanVolume, maxVolume,
     integratedLufs: audioReport?.encoded?.input_i, truePeakDbtp: audioReport?.encoded?.input_tp},
   listeningReview: "pending",
   blackSegments,
   errors,
   warnings,
-  snapshots: timeline.scenes.map((scene) => join(snapshotDir, `${scene.id}.png`)),
+  snapshots: samples.map(s => s.file),
+  sampleFrames: samples.map(s => s.frame),
   montage: join(snapshotDir, "montage.png"),
 };
 await writeFile(join(projectDir, "renders", `${mode}-review-report.json`), `${JSON.stringify(report, null, 2)}\n`);
 
 console.log(`质检状态：${report.status}`);
 console.log(`视频：${videoStream?.width}×${videoStream?.height} / ${actualDuration.toFixed(2)} 秒 / ${videoStream?.codec_name} + ${audioStream?.codec_name}`);
-console.log(`音量：mean ${meanVolume} dB / max ${maxVolume} dB`);
+if (!silentDraft) console.log(`音量：mean ${meanVolume} dB / max ${maxVolume} dB`);
 for (const warning of warnings) console.log(`警告：${warning}`);
 for (const error of errors) console.error(`错误：${error}`);
 if (errors.length) process.exitCode = 1;

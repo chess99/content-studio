@@ -43,6 +43,19 @@ class AudioTests(unittest.TestCase):
                     {'id': 'click', 'role': 'sfx', 'file': 'click.wav', 'gainDb': -8,
                      'sync': {'event': 'selected', 'anchor': 'onset'}}]}
 
+    def test_overlapping_delayed_clips_are_trimmed_and_padded_to_finite_samples(self):
+        plan = self.root / 'overlap.json'
+        plan.write_text(json.dumps({'schemaVersion': 1, 'duration': 8, 'fps': 30, 'clips': [
+            {'id': 'first', 'role': 'ambience', 'file': 'music.wav', 'at': 0},
+            {'id': 'second', 'role': 'ambience', 'file': 'music.wav', 'at': 2},
+        ]}))
+        output = self.root / 'out'
+        audio.mix(plan, output)
+        stem = output / 'ambience.wav'
+        self.assertLess(stem.stat().st_size, 8 * 48000 * 8 + 65536)
+        self.assertEqual(len(audio.pcm(stem)), 8 * 48000)
+        self.assertEqual(max(audio.pcm(stem, 6, 1)), 0)
+
     def test_actual_audio_landmarks_include_file_leading_silence(self):
         result = audio.inspect(self.click)
         self.assertAlmostEqual(result['onset'], 0.12, delta=0.002)

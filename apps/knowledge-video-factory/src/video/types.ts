@@ -33,19 +33,31 @@ export type VisualSpec = {
   [key: string]: unknown;
 };
 
+export type Shot = {
+  id: string;
+  kind: "motion" | "video" | "image";
+  from: number;
+  durationInFrames: number;
+  src?: string;
+  trimBefore: number;
+  fit: "contain" | "cover";
+  role?: "evidence" | "illustration" | "generated";
+};
+
 export type PreparedScene = {
   id: string;
   from: number;
   durationInFrames: number;
   audioStartFrame: number;
-  audioPath: string;
+  audioPath?: string;
+  shots?: Shot[];
   audioPlaybackRate?: number;
   displayText: string;
   sourceIds: string[];
   template: string;
   visual: VisualSpec;
   captions: Caption[];
-  captionTiming?: "weighted-duration" | "measured-word-boundaries";
+  captionTiming?: "srt-segments" | "weighted-duration" | "measured-word-boundaries";
   semanticEvents?: Array<{id: string; frame: number; t: number}>;
   visualStartFrame?: number;
   visualDurationInFrames?: number;
@@ -62,5 +74,6 @@ export type VideoProps = {
   scenes: PreparedScene[];
   brand?: {tagline?: string; series?: string; issue?: string};
   cover?: {titleLines?: string[]; stat?: string; statNote?: string; peakLabel?: string; currentLabel?: string};
+  layerOnly?: boolean;
   coverMode?: boolean;
 };

@@ -61,7 +61,7 @@ test('timing evidence is bound to the exact audio and script version', async t =
 
 test('project preparation exports cues and applies semantic visual windows; legacy captions remain available', async t => {
   const project = await mkdtemp(join(tmpdir(), 'knowledge-semantic-'));
-  const key = project.split('/').at(-1).toLowerCase();
+  const key = project.split(/[\\/]/).at(-1).toLowerCase();
   const app = resolve(import.meta.dirname, '..');
   const cache = join(app, 'public/generated', key);
   const tempProps = join(app, 'tmp', `${key}-render-props.json`);

@@ -179,7 +179,7 @@ def prepare_plan(plan: dict, base: Path, voice: Path | None = None) -> tuple[lis
                          'source': {'kind': 'rendered', 'license': 'project-input'}})
     if not clips:
         raise ValueError('没有要混合的声音')
-    cue_data = json.loads((base / plan['cues']).read_text()) if plan.get('cues') else plan
+    cue_data = json.loads((base / plan['cues']).read_text(encoding='utf-8')) if plan.get('cues') else plan
     events = {}
     if cue_data.get('fps', fps) != fps:
         raise ValueError('关键点表与声音计划 fps 不一致')
@@ -283,9 +283,17 @@ def mix(plan_path: Path, output: Path, voice: Path | None = None) -> dict:
                 args += ['-i', str(prepared_files[i])]
                 parts.append(f"[{n}:a]adelay={round(clip['at'] * 48000)}S:all=1[t{n}]")
             inputs = ''.join(f'[t{i}]' for i in range(len(members)))
-            parts.append(f'{inputs}amix=inputs={len(members)}:normalize=0,apad,atrim=duration={duration}[stem]')
+            # Bound padding at its source. A timestamp-based trim after an infinite
+            # apad can keep emitting silence if amix supplies discontinuous PTS.
+            samples = round(duration * ANALYSIS_RATE)
+            parts.append(f'{inputs}amix=inputs={len(members)}:normalize=0,'
+                         f'apad=whole_len={samples},atrim=end_sample={samples},asetpts=N/SR/TB[stem]')
             stem = output / f'{role}.wav'
-            ffmpeg(*args, '-filter_complex', ';'.join(parts), '-map', '[stem]', '-ar', '48000', '-ac', '2', '-c:a', 'pcm_f32le', stem)
+            byte_limit = samples * 2 * 4 + 65536
+            ffmpeg(*args, '-filter_complex', ';'.join(parts), '-map', '[stem]', '-ar', '48000', '-ac', '2',
+                   '-c:a', 'pcm_f32le', '-t', duration, '-fs', byte_limit, stem)
+            if stem.stat().st_size >= byte_limit or abs(float(probe(stem)['format']['duration']) - duration) > 1 / ANALYSIS_RATE:
+                raise ValueError(f'{role} 分轨超出预期长度，请检查输入音频')
             stems[role] = stem
             if role in ('music', 'ambience') and windows:
                 ducked = output / f'{role}-ducked.wav'
