@@ -40,11 +40,17 @@ export async function preparePublication(options: { file: string; outputDir: str
   if (new URL(sourceUrl).pathname !== meta.permalink) throw new Error("canonical_url 路径必须与 permalink 一致")
   const body = markdown.slice(front[0].length)
   // 原始 HTML、Hexo 标签和未降级交互在公众号会丢内容，准备阶段直接拒绝。
-  const portable = body.replace(/<!--\s*(?:more|interactive:[a-z0-9-]+)\s*-->/g, "")
-  const tree = unified().use(remarkParse).parse(portable)
-  visit(tree, node => {
-    if (node.type === "html" || (node.type === "code" && /^(mermaid|math)$/i.test(node.lang ?? "")) || (node.type === "text" && node.value.includes("{%"))) throw new Error("正文含无法静态降级的 HTML、Hexo 标签或图表；请先提供普通 Markdown/PNG 版本")
+  const parseBody = (text: string) => unified().use(remarkParse).parse(text)
+  const markers: Array<{ start: number; end: number }> = []
+  visit(parseBody(body), node => {
+    const comment = node.type === "html" && /^<!--\s*(?:more|interactive:[a-z0-9-]+)\s*-->$/.test(node.value.trim())
+    if (comment) {
+      markers.push({ start: node.position!.start.offset!, end: node.position!.end.offset! })
+    } else if (node.type === "html" || (node.type === "code" && /^(mermaid|math)$/i.test(node.lang ?? "")) || (node.type === "text" && node.value.includes("{%"))) {
+      throw new Error("正文含无法静态降级的 HTML、Hexo 标签或图表；请先提供普通 Markdown/PNG 版本")
+    }
   })
+  const portable = markers.reverse().reduce((text, { start, end }) => text.slice(0, start) + text.slice(end), body)
   const root = dirname(source)
   const output = resolve(options.outputDir)
   if (output === root || relative(output, source).split(sep)[0] !== "..") throw new Error("输出目录不能包含源稿")
@@ -60,7 +66,7 @@ export async function preparePublication(options: { file: string; outputDir: str
     const mediaType = ({ ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif" } as Record<string, string>)[type]
     if (!mediaType) throw new Error(`微信图片需为 PNG/JPEG/WebP/GIF：${from}`)
     const actual = await sharp(bytes).metadata()
-    if (!actual.format || !["png", "jpeg", "webp", "gif"].includes(actual.format)) throw new Error(`图片实际格式不受支持：${from}`)
+    if (`image/${actual.format}` !== mediaType) throw new Error(`图片实际格式与扩展名不符：${from}`)
     const digest = hash(bytes)
     images.push({ from, name: `${digest.slice(0, 16)}${type}`, bytes, digest, mediaType })
   }
@@ -72,14 +78,29 @@ export async function preparePublication(options: { file: string; outputDir: str
     blogFile = resolve(blog, `source/_posts/${date[1]}/${date[2]}/${date[1]}${date[2]}${date[3]}-${slug}.md`)
   }
   const replaceImages = (text: string, prefix: string) => {
-    // URL 出现在 Markdown 的目标位置或引用定义中；保留 alt、title 与正文。
-    for (const image of images) {
+    const ast = parseBody(text)
+    const references = new Set<string>()
+    visit(ast, "imageReference", node => { references.add(node.identifier) })
+    const edits: Array<{ start: number; end: number; replacement: string }> = []
+    const matched = new Set<string>()
+    visit(ast, node => {
+      if (node.type !== "image" && (node.type !== "definition" || !references.has(node.identifier))) return
+      const image = images.find(i => i.from === node.url || i.from === encodeURI(node.url))
+      if (!image) return
+      const start = node.position!.start.offset!, end = node.position!.end.offset!
+      const fragment = text.slice(start, end)
       const escaped = image.from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-      text = text.replace(new RegExp(`(\\]\\(<?|^\\s*\\[[^\\]]+\\]:\\s*<?)${escaped}(?=>?(?:[\\s)]|$))`, "gm"), `$1${prefix}${image.name}`)
-    }
-    return text
+      const marker = node.type === "image" ? "\\]\\(\\s*" : "^\\s*\\[[^\\]]+\\]:\\s*"
+      const replacement = fragment.replace(new RegExp(`(${marker})(?:<${escaped}>|${escaped})(?=[\\s)]|$)`),
+        (_match, before: string) => before + prefix + image.name)
+      if (fragment === replacement) throw new Error(`图片地址无法安全改写，请用普通的 Markdown 相对路径：${node.url}`)
+      matched.add(image.from)
+      edits.push({ start, end, replacement })
+    })
+    if (images.some(i => !matched.has(i.from))) throw new Error("请用普通 Markdown 图片或引用式图片，确保两个渠道都能同步")
+    return edits.reverse().reduce((value, { start, end, replacement }) => value.slice(0, start) + replacement + value.slice(end), text)
   }
-  const publicationBody = replaceImages(markdown, `/images/${slug}/`)
+  const publicationBody = front[0] + replaceImages(body, `/images/${slug}/`)
   const receipt = `<!-- publication-content-sha256:${hash(publicationBody)} -->\n`
   const blogMarkdown = publicationBody.slice(0, front[0].length) + receipt + publicationBody.slice(front[0].length)
   if (blogFile && existsSync(blogFile) && readFileSync(blogFile, "utf8") !== blogMarkdown) {
@@ -94,13 +115,13 @@ export async function preparePublication(options: { file: string; outputDir: str
     }
     if (!untouched && (!lastHash || hash(existing) !== lastHash)) throw new Error(`博客副本已有独立修改，请核对后再同步：${blogFile}`)
   }
-  const wechatMarkdown = `---\n${stringify({ title: meta.title, canonical_url: sourceUrl })}---\n\n# ${meta.title}\n\n${replaceImages(portable, "assets/").trim()}\n\n完整图表、评分交互与源码链接见阅读原文：${sourceUrl}\n`
+  const wechatMarkdown = `---\n${stringify({ title: meta.title, canonical_url: sourceUrl })}---\n\n# ${meta.title}\n\n${replaceImages(portable, "assets/").trim()}\n`
   const result = await convertMarkdown(wechatMarkdown, { theme: options.theme ?? "github-readme" })
   let previewContent = result.html
   mkdirSync(resolve(output, "assets"), { recursive: true })
   for (const image of images) {
     writeFileSync(resolve(output, "assets", image.name), image.bytes)
-    previewContent = previewContent.replaceAll(`assets/${image.name}`, `data:${image.mediaType};base64,${image.bytes.toString("base64")}`)
+    previewContent = previewContent.replaceAll(`src="assets/${image.name}"`, `src="data:${image.mediaType};base64,${image.bytes.toString("base64")}"`)
     if (options.blogRoot) {
       const target = resolve(options.blogRoot, "source/images", slug, image.name)
       mkdirSync(dirname(target), { recursive: true })

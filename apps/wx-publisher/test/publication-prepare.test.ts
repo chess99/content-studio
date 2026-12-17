@@ -75,6 +75,24 @@ describe("双渠道准备", () => {
     expect(html).toContain("word-break:break-all;")
   })
 
+  it("不改写正文示例或添加主题专属文案", async () => {
+    const f = await withImage()
+    writeFileSync(f.file, f.article + '\n```md\n![例子](images/chart.png)\n<!-- more -->\n```\n')
+    const manifest = await preparePublication(f)
+    const article = readFileSync(resolve(f.outputDir, "article.md"), "utf8")
+    const blog = readFileSync(resolve(f.blogRoot, manifest.blog_file!), "utf8")
+    for (const text of [article, blog]) expect(text).toContain("![例子](images/chart.png)\n<!-- more -->")
+    expect(article).not.toContain("评分交互")
+  })
+
+  it("图片实际格式和扩展名不符时停止，不生成错误 MIME 的预览", async () => {
+    const f = fixture()
+    const jpeg = await sharp({ create: { width: 4, height: 4, channels: 3, background: "white" } }).jpeg().toBuffer()
+    writeFileSync(resolve(f.root, "topic/images/chart.png"), jpeg)
+    await expect(preparePublication(f)).rejects.toThrow("格式与扩展名不符")
+    expect(existsSync(f.outputDir)).toBe(false)
+  })
+
   it("源图丢失或越界时不留下部分输出", async () => {
     const f = fixture()
     await expect(preparePublication(f)).rejects.toThrow()
