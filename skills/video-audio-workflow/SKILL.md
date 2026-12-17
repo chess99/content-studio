@@ -11,7 +11,7 @@ description: 为视频设计与制作配音、配乐、音效和混音，处理�
 
 | 职责 | 制作判断与入口 |
 |---|---|
-| 配音 | 延续项目已选声线与 provider。知识视频沿用 Fish / 本地 Qwen；脚本确认与预览门禁继续生效 |
+| 配音 | 延续项目已选声线与 provider。知识视频沿用 Fish / 本地 Qwen；新项目可选录音或豆包语音 3.0，原有审批门禁继续生效 |
 | 配乐 | 用户提供或有授权的曲库优先。需要新作时根据段落设计，再选择生成模型或代码合成；模型与服务选型读 [来源与模型](references/sources-and-models.md) |
 | 动作音效 | 先确定动作、材质、重量、情绪、起音和拖尾，再检索录音；UI 类也可使用声音一致的素材包。真实物体与环境声优先录音或专用生成模型 |
 | 环境层 | 用于空间和连续性，根据题材决定是否需要，控制存在感 |
@@ -29,6 +29,18 @@ python3 tools/openrouter_tts.py --text-file "<PROJECT>/audio/sample.txt" --outpu
 凭证从 `OPENROUTER_API_KEY`、显式 `--api-key-file` 或本机配置的 `apiKeyFile` 读取。模型和声线可由 `--model`、`--voice` 覆盖；不自动换用收费模型。接口仅传模型、文本、声线与输出格式，Fish 直连接口的语速、prosody 等参数不透传到 OpenRouter。知识视频仍使用 app 的逐场景生成器，其 `--transport openrouter` 复用同一适配器和原有脚本审核闸门。
 
 从镜头里选值得听见的变化。点击、完成、转场、冲击可以有不同声音职责；只在有叙事意义的位置安排音效。节奏和音色分别判断，先对齐动作，再比较素材与配器。静音、稀疏配乐和无配音方案按内容及用户要求决定。
+
+## 可选豆包语音 3.0
+
+将已定口播按可独立返工的段落存成 UTF-8 纯文本。以下默认只估算字符，不联网：
+
+```sh
+python3 tools/doubao_tts.py --text-file "<VIDEO_DIR>/audio/line-01.txt" --voice-id "<已开通的 3.0 音色 ID>" --output-dir "<VIDEO_DIR>/audio/line-01-take-01"
+```
+
+确有本次外发和预算授权后才设置 `DOUBAO_TTS_API_KEY`，加 `--execute --max-billable-chars <本次估算上限>`；也可明确添加 `--instructions "自然，重音落在结果"`。参数发送到火山引擎。按 [官方口径](https://docs.volcengine.com/docs/doubao-voice/seed-tts-3-0-intro?lang=zh)，汉字通常计两字符，最终计量以服务商账单为准。失败不自动重试、也不保证未收费，按请求 ID 查账；原始稿、密钥与作品不进工具仓库。
+
+同一 take 目录包含 `speech.mp3` 和 `alignment.json`。后者是供应商合成对齐，可能为空，不能代替回听或独立 ASR。使用 [口播时间戳](references/speech-timing.md) 做同版本导入；先核对音色、重音、发音和实际时长，才放入字幕与剪辑。换稿、音色、语言和表达指令时保留旧 take，不覆盖。
 
 ## 音效选材与验证
 

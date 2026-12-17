@@ -22,8 +22,8 @@ description: 把一个选题、产品更新或已有内容转成合适的创作�
 | 理解长论证、复现操作、评估产品 | `skills/longform-workflow/SKILL.md` | 保留证据、细节和可检索性 |
 | 快速浏览若干观点或步骤 | `skills/image-post-workflow/SKILL.md` | 图片之间有明确推进，每张有独立信息任务 |
 | 看清结构、因果或人物经历 | `skills/visual-storytelling/SKILL.md` | 信息图表达关系，漫画表达行动与变化 |
-| 理解带数据与来源的口播知识 | `skills/knowledge-video-workflow/SKILL.md` | 事实追溯、实际配音时长、字幕对齐 |
-| 看到产品操作、动态机制或经过剪辑的素材 | `skills/motion-video-workflow/SKILL.md` | 用真实画面和动作呈现结果 |
+| 看懂知识、产品动作或新闻变化 | `skills/motion-video-workflow/SKILL.md` | 同一导演流程，按镜头选择解释、证据或表现手法 |
+| 更新已有知识工厂项目，或批量复用已成熟的结构化口播版式 | `skills/knowledge-video-workflow/SKILL.md` | 保留该引擎的事实追溯和审批门禁 |
 | 给已有视频制作配音、配乐、音效或混音 | `skills/video-audio-workflow/SKILL.md` | 按声音职责选材、实测落点、分轨处理与最终试听 |
 | 保存视频、音频或平台图集作为素材 | `skills/media-download/SKILL.md` | 按来源选择工具，核对媒体类型、下载范围与实际文件 |
 | 将已完成的文章放入公众号草稿 | `skills/wechat-publish/SKILL.md` | 用户明确要求创建草稿后执行 |
