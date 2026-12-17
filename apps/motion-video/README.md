@@ -56,6 +56,37 @@ python3 tools/media_review.py "<TOPIC_DIR>/video/renders/preview-01.mp4" --outpu
 
 动作和声音可共用关键点表，审片时增加 `--cues "<PROJECT>/cues.json"`。格式为 `{"schemaVersion":1,"fps":30,"events":[{"id":"result-reveal","t":2.4}]}`，`t` 的单位为秒。工具额外抽取每个落点及前后约一帧的画面，报告保留 `cueSamples` 对应关系。关键点须在成片时长内，帧率须与成片一致；每次最多 60 个，长片按段检查。它不自动测量声音与动作的同步误差。
 
+## 整理镜头与合片
+
+一个 HTML 工程能表达清楚时，继续用 `video.mjs` 直接渲染。三个独立镜头来自录屏、代码动效和既有素材，或预计要单镜重做时，用片单组装：
+
+```sh
+node apps/motion-video/scripts/cut.mjs inspect --plan "<TOPIC_DIR>/video/cut.json"
+node apps/motion-video/scripts/cut.mjs cues --plan "<TOPIC_DIR>/video/cut.json" > "<TOPIC_DIR>/video/cut-cues.json"
+node apps/motion-video/scripts/cut.mjs render --plan "<TOPIC_DIR>/video/cut.json" --output "<TOPIC_DIR>/video/renders/cut-01.mp4"
+python3 tools/media_review.py "<TOPIC_DIR>/video/renders/cut-01.mp4" --output-dir "<TOPIC_DIR>/video/review/cut-01" --cues "<TOPIC_DIR>/video/cut-cues.json"
+```
+
+最小示例（路径相对片单目录；素材须已存在，目标目录需先创建）：
+
+```json
+{
+  "schemaVersion": 1,
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "shots": [
+    {"id": "proof", "intent": "看清筛选之后留下了什么", "src": "shots/actual-ui.mp4", "origin": "capture", "rights": "自有产品录屏", "evidence": "本地测试场景：选中标签后列表更新", "inFrame": 30, "frames": 96, "cue": 52},
+    {"id": "explain", "intent": "复述刚刚发生的变化", "src": "shots/change-map.png", "origin": "program", "rights": "原创示意", "frames": 45}
+  ]
+}
+```
+
+- 只支持顺序硬切。片单推导每镜的绝对帧，使用左闭右开区间；`cue` 是从镜头第一帧起算的偏移。时长、节奏和源裁切只在这张片单改。单镜换版不动其他源；片单不是项目文件的替代。
+- 输入画幅必须与目标一致；视频须适用所设固定帧率。要缩放、混合转场、复杂字幕或多轨编辑，先在源镜头、现有 HTML 工程或剪辑软件处理。事实性图表的数据出处另随脚本或源工程保存；生成镜头只能作示意，不做证据。
+- 源视频音轨不直接跟剪；需声音时在片单加 `"master": "audio/master.wav"`，用已经混好的整片 WAV。后续重剪改变总时长时重校时长与声音落点，不静默裁掉叙事。
+- `inspect`／`cues` 不改工程。输出不得覆盖旧成片，目标盘须支持硬链接（用于安全发布成片）；没有视频生成、网络素材获取或平台发布。FFprobe、解码与抽帧检查不能替代整片观看和试听。
+
 ## 可编辑性与依赖
 
 声音素材检索、动作对位和混音使用 [视频声音工作流](../../skills/video-audio-workflow/SKILL.md)。共享工具可保留人声、配乐、音效和环境分轨，将 `master.wav` 作为整片音轨接入 HTML；移除已包含在 master 中的重复声音，再检查最终 AAC。已有工程也可使用 `video_audio.py mux` 生成保留视频码流的新声音版本。
