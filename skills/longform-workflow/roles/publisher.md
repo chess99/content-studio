@@ -12,6 +12,10 @@
 
 同源多渠道，但每个渠道有独立发布文件。不要直接修改 `final.md` 来迎合某个平台。
 
+### 博客与公众号共用一稿时
+
+当一份普通 Markdown 能完整服务两个渠道时，可用 [双渠道发布工具](../../../apps/wx-publisher/docs/dual-channel-publication.md)：先按正式源稿补齐博客元数据、收好本地图，再用 `wxp prepare` 生成公众号静态稿与离线预览；只有要同步 Hexo 副本时才传 `--blog-root`。如需针对渠道重写叙事，沿用下面的独立适配。生成稿后先检查本地预览，不因运行此命令创建草稿或发布。
+
 ### 博客
 
 生成 `TOPIC_DIR/longform/blog/article.md`，需包含：
