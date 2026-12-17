@@ -9,8 +9,8 @@ Markdown → 微信公众号草稿，**无需第三方 API Key**，排版转换�
 ## 安装
 
 ```bash
-git clone https://github.com/chess99/wx-publisher.git
-cd wx-publisher
+git clone https://github.com/chess99/content-studio.git
+cd content-studio/apps/wx-publisher
 npm install
 npm run build
 npm link   # 全局可用 wxp 命令
