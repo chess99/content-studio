@@ -48,6 +48,21 @@ test('ambiguous phrases, missing measurements and unsupported granularity fail v
   assert.throws(() => create(speechText, [...words].reverse()), /倒序/);
 });
 
+test('Doubao streaming alignment stays bound to the exact generated audio and text', () => {
+  const audio = Buffer.from('audio');
+  const opts = {audio, speechText, provider: 'doubao-seed-tts-3.0', durationSeconds: 2};
+  const transcript = {kind: 'tts-alignment', model: opts.provider, unit: 'seconds',
+    audioSha256: sha256(audio), inputSha256: sha256(speechText),
+    alignment: [{words: [...words.map(w => ({word: w.word, startTime: w.start, endTime: w.end})),
+      {word: '。', startTime: 1.8, endTime: 1.8}]}]};
+  const timing = createTiming({...opts, transcript});
+  assert.equal(timing.provider, 'doubao-seed-tts-3.0:provider-alignment');
+  assert.equal(timing.words[1].start, 0.6);
+  assert.throws(() => createTiming({...opts, audio: Buffer.from('new'), transcript}), /摘要不匹配/);
+  assert.throws(() => createTiming({...opts, speechText: speechText + '！', transcript}), /摘要不匹配/);
+  assert.throws(() => createTiming({...opts, transcript: {...transcript, alignment: []}}), /非空 words/);
+});
+
 test('timing evidence is bound to the exact audio and script version', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'speech-evidence-'));
   t.after(() => rm(dir, {recursive: true, force: true}));

@@ -12,6 +12,8 @@
 node tools/semantic_timing.mjs import --audio "<AUDIO>" --transcript "<PROJECT>/timing/raw-s01.json" --speech-file "<PROJECT>/timing/speech-s01.txt" --provider whisperx --output "<PROJECT>/timing/s01.json"
 ```
 
+豆包 3.0 可直接以该次合成的 `alignment.json` 作为 `--transcript`，用 `--provider doubao-seed-tts-3.0`，传同一次生成的 `speech.mp3` 和原始稿（UTF-8 无 BOM）。工具先核对音频与文本摘要，再按实际音频时长和文字校验词边界。结果标记为供应商合成对齐；若没有对齐、漏词或对齐超出时长，改用独立对齐或人工时间轴，不伪造精准时间。
+
 口播文本与脚本的 `speechText` 保持相同字符，包括文件末尾换行。导入要求转写和口播在忽略标点、空白、大小写及全半角差异后相同。漏词、数字读法、术语或断词不同须先核对；工具不做模糊猜测。保留原始转写，导入文件记录其摘要、音频摘要和口播摘要。换 take 或改口播后重新对齐并导入。
 
 精度受原始测量影响。语义边界落在一个多字测量词内部时，工具要求更细证据或调整分组，不自动插值成“精确到字”。时间戳通过验证后仍需试听关键段落。
