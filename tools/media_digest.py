@@ -1,18 +1,14 @@
 #!/usr/bin/env python3
-"""将本地视频批量蒸馏为高密度 AI 证据包（单遍场景抽帧 + macOS Vision OCR + 本地 ASR → digest.md & bundle.md）。"""
+"""从本地视频提取带时间码的画面文字与口播，默认只输出到终端。"""
 from __future__ import annotations
 
 import argparse
-from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime, timezone
+from concurrent.futures import ThreadPoolExecutor
 import json
-import os
 from pathlib import Path
 import re
-import shutil
 import sys
-import threading
-import time
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS_DIR = ROOT / "tools"
@@ -33,20 +29,6 @@ def external_output(path: Path) -> Path:
     return resolved
 
 
-def atomic_write_json(path: Path, data: dict) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    tmp.replace(path)
-
-
-def atomic_write_text(path: Path, text: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
-    tmp.write_text(text, encoding="utf-8")
-    tmp.replace(path)
-
-
 def dedup_ocr_lines(frames_ocr: list[tuple[float, list[str]]]) -> list[tuple[float, list[str]]]:
     """过滤相邻关键帧之间高度重复的 OCR 文本行，保留新增/变化的指标和图表文字。"""
     seen: set[str] = set()
@@ -64,108 +46,61 @@ def dedup_ocr_lines(frames_ocr: list[tuple[float, list[str]]]) -> list[tuple[flo
     return cleaned
 
 
-def digest_one_video(video_path: Path, item_dir: Path, *, max_frames: int = 14,
+def digest_one_video(video_path: Path, *, max_frames: int = 14,
                      scene_threshold: float = 0.12, min_interval: float = 3.0,
                      enable_ocr: bool = True, enable_asr: bool = True,
                      asr_backend: str = "auto", asr_model: str = transcribe_video.DEFAULT_MLX_MODEL,
-                     prompt: str = transcribe_video.DEFAULT_PROMPT, force: bool = False) -> dict:
-    """将单个视频蒸馏为紧凑的 AI 证据包（digest.md + digest.json）。"""
-    t0 = time.perf_counter()
-    item_dir = external_output(item_dir)
-    meta_path = item_dir / "metadata.json"
+                     prompt: str = transcribe_video.DEFAULT_PROMPT) -> dict:
+    """原片目录只读。每条视频独占一个临时目录，异常退出也清理中间文件。"""
+    meta_path = video_path.parent / "metadata.json"
     meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.is_file() else {}
     title = meta.get("title") or video_path.stem
-    author = meta.get("author") or meta.get("uploader") or ""
-    source_url = meta.get("source_url") or str(video_path)
-    vid = meta.get("id") or item_dir.name
-
-    frames_dir = item_dir / "keyframes"
-    frames: list[dict] = []
-    ocr_by_frame: list[tuple[float, list[str]]] = []
-    ocr_elapsed = 0.0
-    frame_elapsed = 0.0
-    asr_elapsed = 0.0
-    asr_status = "skipped"
-    transcript_segments: list[dict] = []
+    author = meta.get("author") or meta.get("uploader")
+    source = meta.get("source_url") or f"{video_path.parent.name}/{video_path.name}"
     errors: list[str] = []
+    dedup_ocr = []
+    transcript_segments = []
 
-    t_f = time.perf_counter()
-    existing_frames = sorted(frames_dir.glob("frame-*.jpg")) if frames_dir.is_dir() else []
-    if existing_frames and not force:
-        for idx, fp in enumerate(existing_frames, 1):
-            m = re.search(r"-(\d+)s\.jpg$", fp.name)
-            ts = float(m.group(1)) if m else float(idx)
-            frames.append({"index": idx, "timestamp": ts, "path": str(fp), "name": fp.name})
-    else:
-        if frames_dir.is_dir():
-            shutil.rmtree(frames_dir)
-        frames = media_review.extract_keyframes(
-            video_path, frames_dir, scene_threshold=scene_threshold,
-            min_interval=min_interval, max_frames=max_frames,
-        )
-    frame_elapsed = round(time.perf_counter() - t_f, 3)
-
-    if enable_ocr and frames:
-        t_o = time.perf_counter()
-        ocr_cache = item_dir / "ocr.json"
-        if ocr_cache.is_file() and not force:
-            raw_ocr = json.loads(ocr_cache.read_text(encoding="utf-8"))
-        else:
+    with tempfile.TemporaryDirectory(prefix="media-digest-") as temp:
+        work = Path(temp).resolve()
+        if enable_ocr:
             try:
-                raw_ocr = vision_ocr.ocr_images([Path(f["path"]) for f in frames])
-                atomic_write_json(ocr_cache, raw_ocr)
+                frames = media_review.extract_keyframes(
+                    video_path, work / "keyframes", scene_threshold=scene_threshold,
+                    min_interval=min_interval, max_frames=max_frames,
+                )
+                lines = vision_ocr.ocr_images([Path(f["path"]) for f in frames])
+                dedup_ocr = dedup_ocr_lines([
+                    (float(f["timestamp"]), lines.get(f["path"]) or []) for f in frames
+                ])
             except Exception as exc:
-                raw_ocr = {}
                 errors.append(f"OCR 失败：{exc}")
-        for f in frames:
-            lines = raw_ocr.get(f["path"]) or []
-            if lines:
-                ocr_by_frame.append((float(f["timestamp"]), lines))
-        ocr_elapsed = round(time.perf_counter() - t_o, 3)
+        if enable_asr:
+            try:
+                result = transcribe_video.transcribe(
+                    video_path, work, backend=asr_backend, model=asr_model, prompt=prompt,
+                )
+                transcript = json.loads(Path(result["json"]).read_text(encoding="utf-8"))
+                transcript_segments = [s for s in transcript.get("segments", []) if str(s.get("text", "")).strip()]
+            except Exception as exc:
+                errors.append(f"转写失败：{exc}")
 
-    if enable_asr:
-        t_a = time.perf_counter()
-        try:
-            asr_res = transcribe_video.transcribe(
-                video_path, item_dir, backend=asr_backend, model=asr_model,
-                prompt=prompt, basename="transcript", force=force,
-            )
-            asr_status = asr_res.get("status", "ok")
-            t_json = Path(asr_res["json"])
-            if t_json.is_file():
-                transcript_segments = json.loads(t_json.read_text(encoding="utf-8")).get("segments") or []
-        except Exception as exc:
-            asr_status = "failed"
-            errors.append(f"ASR 失败：{exc}")
-        asr_elapsed = round(time.perf_counter() - t_a, 3)
-
-    dedup_ocr = dedup_ocr_lines(ocr_by_frame)
-
-    md_lines = [
-        f"# {title}",
-        "",
-        f"- 作品 ID：`{vid}`",
-        f"- 作者：{author or '未知'}",
-        f"- 来源：{source_url}",
-        f"- 关键帧数：{len(frames)} | OCR 有效帧：{len(dedup_ocr)} | 口播片段：{len(transcript_segments)}",
-        "",
-    ]
+    byline = f"{author} · " if author else ""
+    md_lines = [f"# {title}", "", f"{byline}{source}", ""]
     if dedup_ocr:
-        md_lines.append("## 画面关键文字 / 图表 OCR（按时间去重）")
+        md_lines.append("## 画面文字")
         md_lines.append("")
         for ts, lines in dedup_ocr:
             md_lines.append(f"- **[{int(ts // 60):02d}:{int(ts % 60):02d}]** " + "；".join(lines))
         md_lines.append("")
     if transcript_segments:
-        md_lines.append("## 语音口播转写")
+        md_lines.append("## 口播")
         md_lines.append("")
         bucket_text: list[str] = []
         bucket_start: float | None = None
         for seg in transcript_segments:
             st = float(seg.get("start", 0.0))
             txt = str(seg.get("text", "")).strip()
-            if not txt:
-                continue
             if bucket_start is None:
                 bucket_start = st
             if st - bucket_start >= 30.0 and bucket_text:
@@ -178,100 +113,50 @@ def digest_one_video(video_path: Path, item_dir: Path, *, max_frames: int = 14,
             md_lines.append(f"- **[{int(bucket_start // 60):02d}:{int(bucket_start % 60):02d}]** " + " ".join(bucket_text))
         md_lines.append("")
 
-    digest_md = item_dir / "digest.md"
-    atomic_write_text(digest_md, "\n".join(md_lines))
-    summary = {
-        "id": vid,
-        "title": title,
-        "author": author,
-        "source_url": source_url,
-        "video": str(video_path),
-        "digest_md": str(digest_md),
-        "frames": len(frames),
-        "ocr_frames": len(dedup_ocr),
-        "transcript_segments": len(transcript_segments),
-        "asr_status": asr_status,
-        "errors": errors,
-        "metrics": {
-            "frame_seconds": frame_elapsed,
-            "ocr_seconds": ocr_elapsed,
-            "asr_seconds": asr_elapsed,
-            "total_seconds": round(time.perf_counter() - t0, 3),
-        },
-    }
-    atomic_write_json(item_dir / "digest.json", summary)
-    return summary
+    text = "\n".join(md_lines).strip() if dedup_ocr or transcript_segments else ""
+    if not text and not errors:
+        errors.append("未提取到文字或口播")
+    return {"video": str(video_path), "text": text, "errors": errors}
 
 
-def discover_videos(target: Path) -> list[tuple[Path, Path]]:
+def discover_videos(target: Path) -> list[Path]:
     target = target.expanduser().resolve()
     if target.is_file():
-        return [(target, target.parent)]
+        return [target]
     if not target.is_dir():
         raise FileNotFoundError(f"目标路径不存在：{target}")
     direct = [p for p in target.glob("source.*") if p.suffix in VIDEO_EXTS]
     if direct:
-        return [(direct[0], target)]
-    pairs: list[tuple[Path, Path]] = []
+        return direct[:1]
+    videos = []
     for child in sorted(target.iterdir()):
-        if not child.is_dir():
-            continue
-        vids = [p for p in child.glob("source.*") if p.suffix in VIDEO_EXTS]
-        if vids:
-            pairs.append((vids[0], child))
-    return pairs
+        if child.is_dir():
+            files = [p for p in child.glob("source.*") if p.suffix in VIDEO_EXTS]
+            videos.extend(files[:1])
+    return videos
 
 
-def digest_batch(target: Path, out_dir: Path | None = None, *, workers: int = 2, **kwargs) -> dict:
-    """批量蒸馏视频并聚合为单份高密度 bundle.md。"""
-    t0 = time.perf_counter()
-    pairs = discover_videos(target)
-    if not pairs:
+def digest_batch(target: Path, out_dir: Path | None = None, *, workers: int = 2,
+                 force: bool = False, **kwargs) -> dict:
+    """仅在明确指定导出目录且有文字时写一份 Markdown。"""
+    videos = discover_videos(target)
+    if not videos:
         raise ValueError(f"未在 {target} 下找到可分析的视频文件")
-    bundle_root = external_output(out_dir or (target.parent if target.is_file() else target))
+    output = external_output(out_dir) / "summary.md" if out_dir is not None else None
+    if output and (output.is_symlink() or (output.exists() and not force)):
+        raise FileExistsError(f"请指定新的输出目录：{output}")
 
-    if kwargs.get("enable_ocr", True) and vision_ocr.is_available():
+    # 多线程首次使用 Vision 时，先在主线程完成一次编译。
+    if len(videos) > 1 and kwargs.get("enable_ocr", True) and vision_ocr.is_available():
         vision_ocr.ensure_binary()
-
-    items: list[dict] = []
     with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
-        futs = [pool.submit(digest_one_video, vp, idir, **kwargs) for vp, idir in pairs]
-        for fut in as_completed(futs):
-            items.append(fut.result())
-    items.sort(key=lambda x: x["id"])
-
-    bundle_lines = [
-        "# 视频调研证据包（Bundle）",
-        "",
-        f"- 生成时间：{datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}",
-        f"- 样本数量：{len(items)}",
-        "",
-        "| 作品 ID | 标题 | 关键帧 | OCR帧 | 口播段 | 证据文件 |",
-        "|---|---|---:|---:|---:|---|",
-    ]
-    for it in items:
-        safe_title = it["title"].replace("|", " ").replace("\n", " ")[:60]
-        bundle_lines.append(
-            f"| `{it['id']}` | {safe_title} | {it['frames']} | {it['ocr_frames']} | {it['transcript_segments']} | `{Path(it['digest_md']).name}` |"
-        )
-    bundle_lines.append("")
-    for it in items:
-        bundle_lines.append(Path(it["digest_md"]).read_text(encoding="utf-8").strip())
-        bundle_lines.append("")
-
-    bundle_md = bundle_root / "bundle.md"
-    atomic_write_text(bundle_md, "\n".join(bundle_lines))
-    report = {
-        "schema_version": 2,
-        "status": "ok",
-        "count": len(items),
-        "bundle_md": str(bundle_md),
-        "bundle_bytes": bundle_md.stat().st_size,
-        "elapsed_seconds": round(time.perf_counter() - t0, 3),
-        "items": items,
-    }
-    atomic_write_json(bundle_root / "bundle.json", report)
-    return report
+        items = list(pool.map(lambda video: digest_one_video(video, **kwargs), videos))
+    text = "\n\n".join(item["text"] for item in items if item["text"])
+    if output and text:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        with output.open("w" if force else "x", encoding="utf-8") as stream:
+            stream.write(text + "\n")
+    return {"count": len(items), "items": items, "text": text}
 
 
 def series_key(item: dict) -> str:
@@ -344,7 +229,7 @@ def select_samples(items: list[dict], *, limit: int = 5, strategy: str = "typica
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("target", type=Path, help="单个视频文件、单作品目录、批量媒体目录或 creator-index.json（配合 --sample）")
-    parser.add_argument("-o", "--output", type=Path, help="bundle.md 输出目录（默认同级目录）")
+    parser.add_argument("-o", "--output", type=Path, help="另存一份 summary.md 的目录，默认只打印文字")
     parser.add_argument("--sample", action="store_true", help="对目标 JSON 索引执行代表性选样")
     parser.add_argument("--limit", type=int, default=5)
     parser.add_argument("--strategy", choices=("typical", "recent", "likes"), default="typical")
@@ -360,7 +245,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--asr-model", default=transcribe_video.DEFAULT_MLX_MODEL)
     parser.add_argument("--prompt", default=transcribe_video.DEFAULT_PROMPT)
     parser.add_argument("--workers", type=int, default=2)
-    parser.add_argument("--force", action="store_true")
+    parser.add_argument("--force", action="store_true", help="允许替换导出目录已有的 summary.md")
     args = parser.parse_args(argv)
     if args.sample:
         data = json.loads(args.target.expanduser().read_text(encoding="utf-8"))
@@ -376,7 +261,12 @@ def main(argv: list[str] | None = None) -> int:
         enable_asr=not args.no_asr, asr_backend=args.asr_backend,
         asr_model=args.asr_model, prompt=args.prompt, force=args.force,
     )
-    print(json.dumps(res, ensure_ascii=False, indent=2))
+    for item in res["items"]:
+        for error in item["errors"]:
+            print(f'{item["video"]}：{error}', file=sys.stderr)
+    if not res["text"]:
+        return 1
+    print(res["text"])
     return 0
 
 

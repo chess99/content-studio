@@ -15,7 +15,7 @@ description: 长文内容创作流水线。用于博客文章、微信公众号�
 
 ## 确定目录
 
-先确定内容资产仓库中的主题目录 `TOPIC_DIR`：
+仅调研或讨论时，在对话中给判断和关键依据，无需建目录。开始写作时确定内容库中的主题目录 `TOPIC_DIR`。
 
 ```text
 <内容仓库>/topics/YYYYMMDD-<slug>/
@@ -33,7 +33,7 @@ LONGFORM_DIR = TOPIC_DIR/longform/
 
 从 `TOPIC_DIR` 向上定位内容资产仓库根目录 `CONTENT_ROOT`。开始选题表达、写作、渠道适配或制作图片前，必须读取 `CONTENT_ROOT/brand/BRAND.md`，用其中的定位、语气和事实边界约束成稿。品牌入口不提供固定封面模板；平台需要封面时按文章内容选择真实素材、图片模型、混合制作或确定性工具。
 
-只使用 `BRAND.md` 明确列出的正式资产，不自动搜索或读取 `CONTENT_ROOT/research/`。命名讨论、Logo 探索和历史封面实验只有被人工确认并写入正式品牌入口后才生效。
+只使用 `BRAND.md` 明确列出的正式资产。命名讨论、Logo 探索和历史封面实验只有被人工确认并写入正式品牌入口后才生效。
 
 ## 文体路由
 
@@ -56,8 +56,8 @@ LONGFORM_DIR = TOPIC_DIR/longform/
 | 已有文件 | 下一步 |
 |---|---|
 | 无 | 选题编辑 |
-| `longform/topic-card.md` | 素材研究员 |
-| `research.md` | 主笔 |
+| `longform/topic-card.md` | 按需核对事实，材料足够时直接交给主笔 |
+| 已有研究结论或 `research.md` | 主笔 |
 | `longform/draft.md` | 同行审校；有图片素材时可先做图片编辑 |
 | `longform/review.md` | 主笔判断并处理意见，生成 `longform/final.md` |
 | `longform/final.md`，计划发公众号但无封面 | 图片编辑制作封面 |
@@ -81,8 +81,8 @@ LONGFORM_DIR = TOPIC_DIR/longform/
 ```text
 TOPIC_DIR/
 ├── topic.md
-├── research.md
-├── shared/
+├── research.md  # 可选，跨稿件复用的结论与口径
+├── shared/      # 可选，实际采用的共用素材
 └── longform/
     ├── topic-card.md
     ├── draft.md
@@ -92,7 +92,7 @@ TOPIC_DIR/
     └── wechat/
 ```
 
-跨形态研究留在主题根目录。只属于长文的图片和渠道版本放进 `longform/`。
+简单引用随正文或选题卡保存，避免重复记录。只属于长文的图片和渠道版本放进 `longform/`。
 
 ## 门禁
 

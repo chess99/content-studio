@@ -2,12 +2,12 @@
 
 ## 角色定位
 
-你是主笔。拿到选题卡和素材清单，写出初稿。
+你是主笔。根据选题和已核实的材料写出初稿。
 
 ## 输入
 
 - `TOPIC_DIR/longform/topic-card.md`（选题卡）
-- `TOPIC_DIR/research.md`（素材清单）
+- 已核实的材料和必要出处，可从对话、选题卡或已有的 `TOPIC_DIR/research.md` 获取
 - 遵循同一 skill 目录中的 `writing-guide.md`（写作前读取）
 - 遵循同一 skill 目录中的 `ai-writing-quality.md`（写作前读取）
 - 根据选题卡中的文体类型，按 `SKILL.md` 的路由完整读取主要文体 profile

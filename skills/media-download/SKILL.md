@@ -1,11 +1,14 @@
 ---
 name: media-download
-description: 下载、归档在线视频/图集并一键蒸馏为 AI 可读的研究证据包（口播转写 + 场景关键帧 + macOS Vision OCR）。用于抖音、B站、YouTube 等媒体素材获取与博主内容研究。
+description: 下载抖音、B 站、YouTube 等平台的视频、音频和图集，或按需提取视频画面文字和口播。用于保存指定媒体、分析参考片和研究创作者。
 ---
 
-# 媒体下载与研究蒸馏
+# 媒体下载与分析
 
-按来源选择下载器，下载后可一键运行 `tools/media_digest.py` 将视频批量蒸馏为紧凑的 `digest.md` 与 `bundle.md`（供 AI 一次通读，替代直接喂原始视频）。
+先区分用户要文件还是要了解内容。
+
+- 分析视频、研究博主、测试下载器时，只在对话中给结论和必要的来源链接。需要本地处理时，用系统临时目录作为 `<OUTPUT_DIR>`，如 `mktemp -d` 创建的目录。用完只清理本次创建的临时文件。不要在内容库建调研项目，也不为失效引用补存副本。
+- 明确要求下载、归档或交付字幕时，按要求保存到指定目录。正式作品要用的素材遵循内容库 `AGENTS.md`，只保留选用的内容和必要的授权信息。不要覆盖用户原件。
 
 ## 快速路由
 
@@ -15,11 +18,12 @@ description: 下载、归档在线视频/图集并一键蒸馏为 AI 可读的�
 | B 站单稿 / 全部分 P | `uv run skills/media-download/scripts/bilibili_download.py "<链接或BV>" -o "<OUTPUT_DIR>"`（详见 [B 站下载](references/bilibili.md)） |
 | B 站 UP 主页 / YouTube 频道或播放列表枚举 | `yt-dlp --ignore-config --flat-playlist --dump-single-json --playlist-end 30 "<主页或列表链接>"`（详见 [通用下载](references/yt-dlp.md)） |
 | 跨合集/跨主题代表性选样 | `python3 tools/media_digest.py "<creator-index.json>" --sample --strategy typical --limit 5` |
-| 视频批量蒸馏为 AI 证据包（单遍抽帧 + Vision OCR + Apple Silicon ASR） | `python3 tools/media_digest.py "<MEDIA_DIR>" -o "<RESEARCH_DIR>"` |
+| 从视频文件、单作品目录或批量媒体目录提取画面文字与口播 | `python3 tools/media_digest.py "<输入路径>"` |
 
-## 约束与验收
+`media_digest.py` 默认只打印带时间码的文字，按需使用 `--no-ocr` 或 `--no-asr`。仅在要求导出提取文本时加 `-o "<输出目录>"`，整批写一份 `summary.md`。原始转写供核对，回答时提炼判断并区分观察和推测。
 
-- **外部输出边界**：优先采用 `TOPIC_DIR` / `CONTENT_ROOT`；未提供时定位同级 `../content`，遵循其 `AGENTS.md`（研究类放入 `research/YYYYMMDD-<slug>/`）。严禁将正式素材、模型权重或凭证写入本工具仓库。
-- **PATH 提醒**：非交互 shell 中如提示 `uv: command not found`，先追加 `export PATH="/Users/zcs/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"`。
-- **抖音主页说明**：抖音公开移动分享页对未登录主页存在前端风控，单作品下载器支持带 `?vid=` / `modal_id=` 的链接及批量 ID 列表；需要批量研究某博主时，先通过浏览器/列表拿到作品 ID，再用 `douyin_download.py single <id1> <id2> ...` 限流归档并交给 `tools/media_digest.py` 蒸馏。
-- **完整性护栏**：`complete: true` 仅在媒体流校验（FFprobe）与 SHA-256 记录完成后写入；封面或纯音频不得冒充视频。遇到验证码或权限限制直接报告实际状态，不绕过访问控制。
+## 下载与核对
+
+- 只处理要求的作品或范围。抖音下载器不枚举主页，批量研究时先通过浏览器或已有列表取得作品 ID，再用 `single <id1> <id2> ...` 下载选中的样本。
+- 先核对实际媒体类型、数量、时长和音轨。封面、预览和纯音频不能当作完整视频。下载器的校验信息用于断点恢复和完整性检查，无需另做报告。
+- 遇到验证码、付费或权限限制，说明实际情况，不绕过访问控制。模型权重、凭证和下载文件不进工具仓库。

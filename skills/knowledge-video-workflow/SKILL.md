@@ -18,7 +18,7 @@ description: 用录音与 SRT、数据、实拍和代码动效制作可追溯知
 - 内容资产仓库根目录 `AGENTS.md`
 - 内容资产仓库根目录 `brand/BRAND.md`
 
-账号级 `brand/BRAND.md` 约束定位、语气、事实边界和可选身份资产，是唯一默认生效的品牌入口。它不提供固定封面模板。只使用其中明确列出的正式资产，不自动搜索或读取内容资产仓库的 `research/`。`apps/knowledge-video-factory/themes/` 只提供版式、图表和动效预设，不得覆盖内容判断和外部品牌边界。
+账号级 `brand/BRAND.md` 约束定位、语气、事实边界和可选身份资产，是唯一默认生效的品牌入口。它不提供固定封面模板。只使用其中明确列出的正式资产，探索稿和参考片不作为品牌输入。`apps/knowledge-video-factory/themes/` 只提供版式、图表和动效预设，不得覆盖内容判断和外部品牌边界。
 
 已有录音与 SRT、同一对象跨句变化、实拍与代码混剪、需要无旁白演示时，读 [连续镜头](../../apps/knowledge-video-factory/docs/STAGE.md)。先把一次操作或一条因果链组织成一个场景。多个切点共用音轨与对象状态。已有录音和无旁白段跳过配音生成，沿用现成字幕先校时间。纯素材或代码镜头可用完整画布。无论采用何种镜头，都先读 [视频制作判断](../motion-video-workflow/references/production.md)。
 

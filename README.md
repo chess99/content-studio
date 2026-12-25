@@ -25,7 +25,9 @@
 
 本仓库保存制作能力。具体选题、文稿、素材、工程与成片保存在独立的 `content` 仓库，博客发布副本保存在 `blog`。优先使用调用方提供的路径；常见布局为三个同级目录，支持 macOS/Linux 与 Windows。
 
-每次创作明确 `TOPIC_DIR`，先读取内容仓库的 `AGENTS.md` 与 `brand/BRAND.md`。资产组织以内容仓库规则为准；不自动将其 `research/` 中的探索结果当作生效品牌。正式产物不写入本仓库示例或缓存。
+普通调研和工具试验直接给结论，按需附原始链接。下载的参考片、抽帧、转写和测试结果放在系统临时目录，用完清理。
+
+制作正式作品时明确 `TOPIC_DIR`，先读取内容仓库的 `AGENTS.md` 与 `brand/BRAND.md`。保留作品、必要来源和可编辑工程。
 
 ```text
 skills/                         自研任务入口与流程
@@ -83,10 +85,11 @@ python3 tools/sync_vendor_skills.py hyperframes --locked
 - `tools/sfx_catalog.py`：检索带许可与人类反馈的音效候选，或选取已有离线音效；下载时保留来源与声学测量。
 - `tools/video_audio.py`：起音和峰值分析、关键点对位、人声优先混音、双遍响度与 AAC 编码复测。
 - `node apps/motion-video/scripts/video.mjs library serve`：打开镜头与风格参考库；Agent 可通过 `library list --query "搜索" --json` 检索同一批参考。
-- `tools/transcribe_video.py`：通过 FFmpeg 和 whisper.cpp 转录本地音视频。
+- `tools/media_digest.py` 直接打印视频画面文字与口播，指定 `-o` 时才另存一份 `summary.md`。
+- `tools/transcribe_video.py` 按需导出本地音视频的转录与字幕。
 - `tools/semantic_timing.mjs`：导入绑定音频版本的词级证据，将字幕和语义关键点解析为秒/帧；见 [口播时间戳](skills/video-audio-workflow/references/speech-timing.md)。
 - `chatgpt-imagegen`：供缺少原生生图能力的环境使用的兼容入口；有原生工具时优先使用原生能力。
-- [media-download](skills/media-download/SKILL.md)：统一选择下载工具；通用音视频调用 yt-dlp，B 站分 P 归档与抖音视频／图集使用 skill 内的专用脚本。
+- [media-download](skills/media-download/SKILL.md)：通用音视频调用 yt-dlp，B 站分 P 与抖音视频／图集使用专用脚本。
 
 本地转换、检查和预览可以直接执行。创建平台草稿、公开发布各自遵循明确授权；密钥、登录态和模型缓存不进入 Git。
 

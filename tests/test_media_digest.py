@@ -1,5 +1,8 @@
+import contextlib
+import io
 import json
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -37,37 +40,91 @@ class MediaDigestTests(unittest.TestCase):
         clamped = transcribe_video.clamp_prompt(long_prompt)
         self.assertLessEqual(len(clamped), transcribe_video.MAX_PROMPT_CHARS)
 
-    def test_digest_batch_builds_digest_and_bundle_with_mocks(self):
+    def test_extract_keyframes_from_video(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            video = Path(tmp) / "sample.mp4"
+            subprocess.run([
+                "ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=white:s=320x240:r=30:d=3",
+                "-an", "-c:v", "libx264", str(video),
+            ], check=True)
+            frames = media_review.extract_keyframes(video, Path(tmp) / "frames", max_frames=1)
+            self.assertEqual(len(frames), 1)
+            self.assertTrue(Path(frames[0]["path"]).is_file())
+
+    def test_extracts_text_without_writing_beside_the_video(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp).resolve() / "media" / "123"
+            src.mkdir(parents=True)
+            (src / "source.mp4").write_bytes(b"video")
+            (src / "metadata.json").write_text(json.dumps({"title": "样片", "source_url": "https://example.org/123"}))
+            (src / "keyframes").mkdir()
+            (src / "keyframes" / "old.jpg").write_bytes(b"original")
+            (src / "transcript.json").write_text("original")
+            workdirs = []
+
+            def frames(video, dest, **kwargs):
+                workdirs.append(dest.parent)
+                dest.mkdir()
+                frame = dest / "frame.jpg"
+                frame.write_bytes(b"image")
+                return [{"path": str(frame), "timestamp": 5}]
+
+            def transcribe(video, dest, **kwargs):
+                workdirs.append(dest)
+                path = dest / "transcript.json"
+                path.write_text(json.dumps({"segments": [{"start": 0, "text": "口播内容"}]}))
+                return {"json": str(path)}
+
+            with patch.object(media_review, "extract_keyframes", side_effect=frames), \
+                 patch.object(vision_ocr, "ocr_images", side_effect=lambda paths: {str(paths[0]): ["屏幕文字"]}), \
+                 patch.object(transcribe_video, "transcribe", side_effect=transcribe), \
+                 contextlib.redirect_stdout(io.StringIO()) as stdout:
+                self.assertEqual(media_digest.main([str(src.parent)]), 0)
+
+            for term in ("样片", "https://example.org/123", "[00:05]", "屏幕文字", "口播内容"):
+                self.assertIn(term, stdout.getvalue())
+            self.assertEqual(len(workdirs), 2)
+            self.assertTrue(all(not d.exists() for d in workdirs))
+            self.assertEqual((src / "transcript.json").read_text(), "original")
+            self.assertEqual((src / "keyframes" / "old.jpg").read_bytes(), b"original")
+            self.assertEqual(len(list(src.rglob("*"))), 5)
+            self.assertEqual(list(src.parent.iterdir()), [src])
+
+    def test_export_is_opt_in_and_writes_one_file_for_the_batch(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            vid_dir = root / "media" / "7712808981005094195"
-            vid_dir.mkdir(parents=True)
-            video = vid_dir / "source.mp4"
-            video.write_bytes(b"fake-video-bytes")
-            (vid_dir / "metadata.json").write_text(
-                json.dumps({"id": "7712808981005094195", "title": "11.27韭菜指数测试", "author": "土豆看财报", "source_url": "https://www.douyin.com/video/7712808981005094195"}),
-                encoding="utf-8",
-            )
-            fake_frame = vid_dir / "keyframes" / "frame-001-0005s.jpg"
-            fake_frame.parent.mkdir(parents=True)
-            fake_frame.write_bytes(b"\xff\xd8\xff")
-            fake_transcript = vid_dir / "transcript.json"
-            fake_transcript.write_text(
-                json.dumps({"segments": [{"start": 0.0, "end": 4.5, "text": "今天看韭菜指数和神秘土豆仓位"}]}),
-                encoding="utf-8",
-            )
+            for name in ("a", "b"):
+                folder = root / "media" / name
+                folder.mkdir(parents=True)
+                (folder / "source.mp4").touch()
 
-            with patch.object(vision_ocr, "is_available", return_value=False), \
-                 patch.object(vision_ocr, "ocr_images", return_value={str(fake_frame.resolve()): ["韭菜指数", "神秘土豆 92%"]}), \
-                 patch.object(transcribe_video, "transcribe", return_value={"status": "cached", "json": str(fake_transcript)}):
-                report = media_digest.digest_batch(root / "media", root / "out", workers=1)
+            def transcribe(video, dest, **kwargs):
+                path = dest / "transcript.json"
+                path.write_text(json.dumps({"segments": [{"start": 1, "text": "视频" + video.parent.name}]}))
+                return {"json": str(path)}
 
-            self.assertEqual(report["status"], "ok")
-            self.assertEqual(report["count"], 1)
-            bundle = Path(report["bundle_md"]).read_text(encoding="utf-8")
-            self.assertIn("11.27韭菜指数测试", bundle)
-            self.assertIn("神秘土豆 92%", bundle)
-            self.assertIn("今天看韭菜指数和神秘土豆仓位", bundle)
+            out = root / "out"
+            with patch.object(media_review, "extract_keyframes") as extract, \
+                 patch.object(transcribe_video, "transcribe", side_effect=transcribe):
+                media_digest.digest_batch(root / "media", out, enable_ocr=False)
+                extract.assert_not_called()
+            self.assertEqual(list(out.iterdir()), [out / "summary.md"])
+            text = (out / "summary.md").read_text(encoding="utf-8")
+            self.assertLess(text.index("视频a"), text.index("视频b"))
+            with self.assertRaises(FileExistsError):
+                media_digest.digest_batch(root / "media", out)
+
+    def test_failed_extraction_leaves_no_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            video = root / "source.mp4"
+            video.touch()
+            with patch.object(transcribe_video, "transcribe", side_effect=RuntimeError("无法转写")) as call, \
+                 contextlib.redirect_stderr(io.StringIO()) as errors:
+                self.assertEqual(media_digest.main([str(video), "--no-ocr", "-o", str(root / "out")]), 1)
+            self.assertIn("无法转写", errors.getvalue())
+            self.assertFalse(call.call_args.args[1].exists())
+            self.assertEqual(list(root.iterdir()), [video])
 
     def test_external_output_rejects_repo_paths(self):
         with self.assertRaises(ValueError):

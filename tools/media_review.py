@@ -150,7 +150,7 @@ def extract_keyframes(video: Path, output_dir: Path, *, duration: float | None =
               f"scale='min({width},iw)':-2,showinfo")
         proc = subprocess.run(
             ['ffmpeg', '-v', 'info', '-nostdin', '-i', str(video),
-             '-vf', vf, '-vsync', 'vfr', str(tmp_dir / 'raw_%04d.jpg')],
+             '-vf', vf, '-fps_mode', 'vfr', str(tmp_dir / 'raw_%04d.jpg')],
             capture_output=True, text=True, check=False,
         )
         if proc.returncode != 0:

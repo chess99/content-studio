@@ -10,7 +10,7 @@ YouTube 等其他在线音视频优先直接调用 [yt-dlp](https://github.com/y
 uvx --from 'yt-dlp[default]' yt-dlp --ignore-config --no-playlist -F "<媒体链接>"
 ```
 
-下载至调用方指定的外部目录，并在合并后打印实际文件路径：
+研究参考片时使用系统临时目录，要求保存时使用指定目录。合并后打印实际文件路径。
 
 ```sh
 uvx --from 'yt-dlp[default]' yt-dlp --ignore-config --no-playlist \
