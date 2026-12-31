@@ -16,6 +16,7 @@
 | 视频配音、配乐、音效、混音与声音检查 | [视频声音](skills/video-audio-workflow/SKILL.md) |
 | 下载原始视频、音频或社交平台图集 | [媒体下载](skills/media-download/SKILL.md) |
 | 预览并创建公众号草稿 | [公众号发布](skills/wechat-publish/SKILL.md) |
+| 抖音视频投稿、查询作品状态 | [抖音投稿 CLI（实验）](labs/douyin-publisher/README.md) |
 
 可以直接描述目标和提供材料，由 Agent 选择对应入口。单项修改沿用原有文件与工程。
 
