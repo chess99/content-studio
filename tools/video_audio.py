@@ -329,7 +329,7 @@ def mix(plan_path: Path, output: Path, voice: Path | None = None) -> dict:
               'clips': [{k: str(v) if isinstance(v, Path) else v for k, v in c.items()} | {'sha256': sha(c['path'])} for c in clips],
               'cues': timing, 'stems': {r: str(p) for r, p in stems.items()},
               'masterSha256': sha(output / 'master.wav'), 'listeningReview': 'pending'}
-    (output / 'report.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
+    (output / 'report.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     return report
 
 
@@ -351,7 +351,7 @@ def mux(video: Path, audio: Path, output: Path, target: dict) -> dict:
     errors = ['编码后的 true peak 超出上限'] if encoded['input_tp'] > target['truePeak'] + 0.1 else []
     report = {'technicalOk': not errors, 'errors': errors, 'file': str(output), 'sha256': sha(output),
               'audioSha256': sha(audio), 'encoded': encoded, 'target': target, 'listeningReview': 'pending'}
-    output.with_suffix('.audio-review.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
+    output.with_suffix('.audio-review.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     return report
 
 
@@ -377,7 +377,7 @@ def main() -> int:
                 path.write_text(json.dumps({'schemaVersion': 1, 'duration': duration,
                     'master': {'lufs': args.lufs, 'truePeak': args.true_peak},
                     'clips': [{'id': 'input', 'role': 'voice', 'file': str(args.file.resolve()),
-                               'source': {'kind': 'provided', 'license': 'project-input'}}]}))
+                               'source': {'kind': 'provided', 'license': 'project-input'}}]}), encoding='utf-8')
                 report = mix(path, args.output_dir)
         else:
             report = mux(args.video, args.audio, args.output, targets({'lufs': args.lufs, 'truePeak': args.true_peak}))
@@ -388,4 +388,6 @@ def main() -> int:
 
 
 if __name__ == '__main__':
+    if not sys.stdout.isatty():
+        sys.stdout.reconfigure(encoding='utf-8')
     raise SystemExit(main())

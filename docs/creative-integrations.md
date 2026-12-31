@@ -1,6 +1,6 @@
 # 创作能力集成
 
-核对日期：2026-11-07。此文记录生产工具的选型、维护边界和验证方式。上游精确版本与本地摘要见 `vendor/skills.json`。视频引擎的具体取舍见 [视频引擎选择](video-engine-selection.md)。
+2026-11-07 核对上游，2026-12-31 更新任务入口。此文记录生产工具的选型、维护边界和验证方式。上游精确版本与本地摘要见 `vendor/skills.json`。视频引擎的具体取舍见 [视频引擎选择](video-engine-selection.md)。
 
 ## 能力分工
 
@@ -8,15 +8,16 @@
 |---|---|---|
 | 选题转制作任务、跨形态组合 | `content-producer` | 根据读者目标选择已有工作流 |
 | 模糊需求、传播策略、概念与叙事设计 | `creative-direction` | 自研创意编排，按需调用行业方法与固定版本的上游参考 |
+| 多项目宣传和复盘 | [产品企划](../skills/product-campaign/SKILL.md) | 从可验证的结果选题，按渠道和时间窗口复盘 |
 | 长文与图片轮播 | `longform-workflow`、`image-post-workflow` | 保留现有研究、写作和图片质检链路 |
 | 信息图、机制图、知识漫画 | `visual-storytelling` | 自研编排，按需读取宝玉布局与叙事参考 |
 | 可追溯口播与数据知识视频 | `knowledge-video-workflow` | 现有 Remotion 工厂与配音、字幕管线 |
-| 产品演示、自由动效、素材剪辑 | `motion-video-workflow` | HTML 视频、归藏组件工程或已有剪辑链路 |
+| 产品演示、自由动效、素材剪辑 | `motion-video-workflow` | [按镜头选工具](../skills/motion-video-workflow/SKILL.md)，可用实录、三维、绘制、代码、生成、混合或现有剪辑工程 |
 | 参考片改编、人物/台词/产品/语言变体 | 动态视频的 `hypit.md` | 可选 Hypit 固定版与外部内容工程 |
 | 参考片学习、镜头与风格检索 | 动态视频的 `reference-study.md` | 参考片分析、本地参考库、关键点抽帧 |
 | 公众号草稿 | `wechat-publish` | 保留现有明确授权边界 |
 
-视频编辑界面复用 HyperFrames。工作区负责稳定入口、外部资产路径、版本固定和成片检查；不维护另一套时间线编辑器。知识视频工厂继续承接结构化脚本与事实来源约束，已有项目无需迁移。
+HTML 制作台的编辑界面复用 HyperFrames。其他工具可直接交整片或[导出独立镜头](conform-shot.md)。工作区负责稳定入口、外部资产路径、版本固定和成片检查；不维护另一套时间线编辑器。知识视频工厂继续承接结构化脚本与事实来源约束，已有项目无需迁移。
 
 参考片格式复用可按需选择 Hypit 及其 Studio。`vendor/hypit-ai/hypit` 保存 `v0.3.1` 原版 skill、参考与附加许可；`apps/hypit-video` 固定可安装发行包与依赖。两者独立维护，默认不参与普通视频制作，也不自动连接 HypiHub 或其他模型账户。
 

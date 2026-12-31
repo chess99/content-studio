@@ -27,13 +27,14 @@ export function timeline(plan) {
   const ids = new Set();
   let totalFrames = 0;
   const cuts = shots.map((shot, index) => {
-    fields(shot, ['id', 'intent', 'src', 'origin', 'rights', 'evidence', 'frames', 'inFrame', 'cue'], `shots[${index}]`);
+    fields(shot, ['id', 'intent', 'src', 'origin', 'rights', 'evidence', 'frames', 'inFrame', 'cue', 'question'], `shots[${index}]`);
     const {id, intent, src, origin, rights, evidence, inFrame = 0, frames, cue = 0} = shot;
     check(text(id) && id === id.trim() && !ids.has(id), `shots[${index}] 的 id 须非空、唯一且无首尾空格。`);
     ids.add(id);
     check(text(intent) && text(src) && text(rights), `${id} 缺少叙事作用 intent、素材 src 或授权说明 rights。`);
-    check(['capture', 'program', 'generated'].includes(origin), `${id} 的 origin 须为 capture/program/generated。`);
+    check(['capture', 'program', 'generated', 'mixed'].includes(origin), `${id} 的 origin 须为 capture/program/generated/mixed。`);
     check(evidence === undefined || (origin === 'capture' && text(evidence)), `${id}：仅 capture 可标注事实证据 evidence。`);
+    check(shot.question === undefined || text(shot.question), `${id} 的审片问题 question 须为非空文本。`);
     check(frame(frames) && frames > 0 && frame(inFrame) && frame(inFrame + frames), `${id} 的 inFrame/frames 无效。`);
     check(frame(cue) && cue < frames, `${id} 的 cue 须在镜头内。`);
     const startFrame = totalFrames;
@@ -162,7 +163,7 @@ export function main(argv = process.argv.slice(2)) {
   check(cmd === 'render' || output === undefined, '仅 render 接受 --output。');
   const report = cmd === 'render' ? render(plan, output) : inspect(plan);
   const {schemaVersion, fps, shots} = report;
-  const events = shots.map(({id, cueFrame}) => ({id, t: cueFrame / fps}));
+  const events = shots.map(({id, cueFrame, question}) => ({id, t: cueFrame / fps, question}));
   console.log(JSON.stringify(cmd === 'cues' ? {schemaVersion, fps, events} : report, null, 2));
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

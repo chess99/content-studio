@@ -56,6 +56,15 @@ test('local sources cannot traverse the plan directory and repo outputs cannot e
   assert.equal(readFileSync(outside, 'utf8'), 'not media');
 });
 
+test('a composite can carry a viewing question but cannot prove an event', () => {
+  const mixed = {...second, origin: 'mixed', question: '变化发生在哪里？'};
+  const result = timeline({...base, shots: [first, mixed]});
+  assert.equal(result.shots[1].question, mixed.question);
+  for (const change of [{question: false}, {question: '  '}, {evidence: 'simulated'}]) {
+    assert.throws(() => timeline({...base, shots: [first, {...mixed, ...change}]}));
+  }
+});
+
 const binaries = ['ffmpeg', 'ffprobe'].every(bin => spawnSync(bin, ['-version']).status === 0);
 test('real assembly: decode source IN, hold stills, replace a shot, isolate master and never overwrite', {
   skip: !binaries && 'ffmpeg + ffprobe required',
@@ -67,9 +76,9 @@ test('real assembly: decode source IN, hold stills, replace a shot, isolate mast
     '-filter_complex', '[0:v][1:v]concat=n=2:v=1:a=0[v]', '-map', '[v]', '-map', '2:a', '-c:v', 'libx264', '-bf', '0', first.src);
   ff(...lavfi('color=blue:s=320x240'), '-threads', '1', '-frames:v', '1', second.src);
   ff(...lavfi('anullsrc=r=48000:d=1'), 'silent.wav');
-  const plan = save({...base, master: 'silent.wav'});
+  const plan = save({...base, master: 'silent.wav', shots: [first, {...second, question: '颜色换对了吗？'}]});
   const cues = JSON.parse(execFileSync(process.execPath, [cli, 'cues', '--plan', plan]));
-  assert.deepEqual(cues, {schemaVersion: 1, fps: 10, events: [{id: 'a', t: 0.3}, {id: 'b', t: 0.4}]});
+  assert.deepEqual(cues, {schemaVersion: 1, fps: 10, events: [{id: 'a', t: 0.3}, {id: 'b', t: 0.4, question: '颜色换对了吗？'}]});
   const output = join(root, 'master.mp4');
   const report = render(plan, output);
   assert.equal(report.shots[0].sourceFrames, 8);
