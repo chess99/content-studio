@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 import shutil
 import struct
 import subprocess
@@ -153,6 +154,29 @@ class ContactSheetTests(unittest.TestCase):
                                   for j in range(y + h, y + h + label))
                 self.assertEqual(footer, review_frames.label(item['t'], item['frame'], w))
                 self.assertGreaterEqual(len(set(footer)), 6)
+
+    def test_redirected_utf8_in_legacy_locale(self):
+        # Use ASCII file names so a Latin-1 pipe and a C locale are isolated from path handling.
+        question = '为什么这行没了？'
+        self.encode(5)
+        movie = self.root / 'labelled.mp4'
+        subprocess.run(['ffmpeg', '-v', 'error', '-nostdin', '-i', str(self.video), '-c', 'copy',
+                        '-metadata', 'title=留住边缘', str(movie)], check=True)
+        cues = self.root / 'cues.json'
+        cues.write_text(json.dumps({'schemaVersion': 1, 'events': [
+            {'id': 'zoom', 't': .3, 'question': question}]}), encoding='utf-8')
+        env = dict(os.environ, PYTHONUTF8='0', LC_ALL='C', PYTHONCOERCECLOCALE='0',
+                   PYTHONIOENCODING='latin-1')
+        result = subprocess.run([sys.executable, '-B', media_review.__file__, movie.name,
+                                 '--cues', cues.name, '--player', '--output-dir', self.out.name],
+                                cwd=self.root, capture_output=True, env=env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        saved = json.loads((self.out / 'review.json').read_text(encoding='utf-8'))
+        self.assertEqual(saved, json.loads(result.stdout.decode('utf-8')))
+        self.assertEqual(saved['cueSamples'][0]['question'], question)
+        meta = json.loads((self.out / 'probe.json').read_text(encoding='utf-8'))
+        self.assertEqual(meta['format']['tags']['title'], '留住边缘')
+        self.assertIn(question, (self.out / 'review.html').read_text(encoding='utf-8'))
 
     def test_uniform_sampling_includes_true_last_frame_and_pages(self):
         self.encode(15)

@@ -7,6 +7,7 @@ import json
 import math
 import re
 import subprocess
+import sys
 import tempfile
 from array import array
 from fractions import Fraction
@@ -22,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def run(args: list[str]) -> str:
-    result = subprocess.run(args, capture_output=True, text=True, check=False)
+    result = subprocess.run(args, capture_output=True, encoding='utf-8', errors='replace', check=False)
     if result.returncode:
         raise RuntimeError(result.stderr.strip()[-3000:])
     return result.stdout
@@ -181,7 +182,7 @@ def extract_keyframes(video: Path, output_dir: Path, *, duration: float | None =
         proc = subprocess.run(
             ['ffmpeg', '-v', 'info', '-nostdin', '-i', str(video),
              '-vf', vf, '-fps_mode', 'vfr', str(tmp_dir / 'raw_%04d.jpg')],
-            capture_output=True, text=True, check=False,
+            capture_output=True, encoding='utf-8', errors='replace', check=False,
         )
         if proc.returncode != 0:
             raise RuntimeError(f"场景抽帧失败：{proc.stderr.strip()[-1000:]}")
@@ -200,7 +201,7 @@ def extract_keyframes(video: Path, output_dir: Path, *, duration: float | None =
             fb_proc = subprocess.run(
                 ['ffmpeg', '-v', 'info', '-nostdin', '-i', str(video),
                  '-vf', fb_vf, '-frames:v', str(fallback_count), str(fb_dir / 'fb_%04d.jpg')],
-                capture_output=True, text=True, check=False,
+                capture_output=True, encoding='utf-8', errors='replace', check=False,
             )
             if fb_proc.returncode != 0:
                 raise RuntimeError(f"均匀兜底抽帧失败：{fb_proc.stderr.strip()[-1000:]}")
@@ -311,7 +312,7 @@ def review(video: Path, output: Path, **kwargs) -> dict:
             report['errors'].append(f'字幕检查失败：{error}')
     report['source'] = str(video)
     output.mkdir(parents=True)
-    (output / 'probe.json').write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + '\n')
+    (output / 'probe.json').write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     if pts:
         try:
             report.update(review_frames.render(video, output / 'contact-sheet.png', stream, pts, sorted(indices)))
@@ -324,7 +325,7 @@ def review(video: Path, output: Path, **kwargs) -> dict:
             offset = max(0, pts.origin - origin)
             report['player'] = review_player.write_player(
                 video, output, report, pts, captions, offset=offset, media_start=origin)
-    (output / 'review.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
+    (output / 'review.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     return report
 
 
@@ -361,4 +362,6 @@ def main() -> int:
 
 
 if __name__ == '__main__':
+    if not sys.stdout.isatty():
+        sys.stdout.reconfigure(encoding='utf-8')
     raise SystemExit(main())

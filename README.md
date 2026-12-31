@@ -55,7 +55,7 @@ docs/                           模块设计和集成说明
 python3 tools/media_review.py "/path/to/film.mp4" --output-dir "/path/to/review-01" --player
 ```
 
-打开输出的 `review.html`，点「无提示首看」。先看一遍再对照落点，按 N 记意见，关闭前导出。字幕、时码、遮挡预演和播放限制见[本机审片](docs/video-review.md)。审片原始报告含本机路径，留在临时目录或已忽略的 `video/renders/`。还没有内容库时，可先在工作站仓库外用自有目录存放项目。
+独立首看时，用以 `review.html#first` 结尾的本地地址打开，或由制作者先点「无提示首看」再交屏。直接打开 `review.html` 会显示片名和问题，适合自检。先看一遍再对照落点，按 N 记意见，关闭前导出。字幕、时码、遮挡预演和播放限制见[本机审片](docs/video-review.md)。审片原始报告含本机路径，留在临时目录或已忽略的 `video/renders/`。还没有内容库时，可先在工作站仓库外用自有目录存放项目。
 
 ### 安装制作台与检查工作区
 

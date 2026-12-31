@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import csv
 import re
+import sys
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -194,4 +195,6 @@ def main():
 
 
 if __name__ == '__main__':
+    if not sys.stdout.isatty():
+        sys.stdout.reconfigure(encoding='utf-8')
     main()

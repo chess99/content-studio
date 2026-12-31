@@ -9,6 +9,7 @@ import re
 import shutil
 import struct
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -91,7 +92,7 @@ def probe(path: Path, *, count=False) -> tuple[dict, int]:
            '-show_streams', '-of', 'json']
     if count:
         cmd.append('-count_frames')
-    result = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    result = subprocess.run(cmd, capture_output=True, encoding='utf-8', errors='replace', check=False)
     check(not result.returncode and not result.stderr.strip(), f'无法检查 {path.name} {result.stderr[-800:]}')
     streams = json.loads(result.stdout).get('streams', [])
     videos = [s for s in streams if s['codec_type'] == 'video']
@@ -221,4 +222,6 @@ def main() -> int:
 
 
 if __name__ == '__main__':
+    if not sys.stdout.isatty():
+        sys.stdout.reconfigure(encoding='utf-8')
     raise SystemExit(main())

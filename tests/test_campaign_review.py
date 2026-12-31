@@ -1,5 +1,6 @@
 """只使用虚构的作品代号、渠道和汇总数。"""
 import io
+import os
 import subprocess
 import sys
 import tempfile
@@ -129,6 +130,15 @@ class CampaignReviewTests(unittest.TestCase):
                        {'traffic': 'paid'}, {'published_at': DAY}):
             with self.subTest(change=change), self.assertRaisesRegex(ValueError, '第 3 行'):
                 render(row(), row(cutoff=WEEK, **change))
+
+    def test_redirected_report_preserves_utf8_in_legacy_locale(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'snapshot.csv'
+            path.write_text(f'{review.HEADER}\n{row()}\n', encoding='utf-8')
+            output = subprocess.check_output(
+                [sys.executable, '-B', review.__file__, str(path), '--as-of', DAY],
+                env=dict(os.environ, PYTHONIOENCODING='latin-1'))
+            self.assertEqual(output.decode('utf-8').splitlines(), render(row()).splitlines())
 
     def test_cli_reads_local_bom_csv_without_writing_or_leaking_invalid_rows(self):
         with tempfile.TemporaryDirectory() as folder:
