@@ -1,10 +1,12 @@
 # 动态视频工程
 
-用 HTML、CSS、GSAP 和本地媒体制作可编辑视频。适合产品演示、自由动效、机制讲解与素材编排。预览和时间线编辑复用 HyperFrames 自带界面。
+这是[多种制作方式](../../skills/motion-video-workflow/SKILL.md)中的 HTML 制作台，也提供独立的本地片单。用 HTML、CSS、GSAP 和本地媒体制作可编辑视频。适合产品演示、自由动效、机制讲解与素材编排。预览和时间线编辑复用 HyperFrames 自带界面。
 
 ## 环境
 
-需要 Node.js 22+、FFmpeg/FFprobe、可用的 Chrome。首次安装：
+[独立片单](#整理镜头与合片)只用 Node.js 22+ 和 FFmpeg/FFprobe。只做[本机审片](../../docs/video-review.md)时用 Python 3.10+ 与 FFmpeg/FFprobe 即可。
+
+HTML 工程另需可用的 Chrome。初次使用时在仓库根目录安装依赖。
 
 ```sh
 npm --prefix apps/motion-video ci
@@ -47,27 +49,34 @@ node apps/motion-video/scripts/video.mjs preview --project-dir "<TOPIC_DIR>/vide
 
 ```sh
 node apps/motion-video/scripts/video.mjs render --project-dir "<TOPIC_DIR>/video/project" --output "<TOPIC_DIR>/video/renders/preview-01.mp4" --quality draft
-python3 tools/media_review.py "<TOPIC_DIR>/video/renders/preview-01.mp4" --output-dir "<TOPIC_DIR>/video/review/preview-01" --expect-duration 6 --expect-size 1920x1080
+python3 tools/media_review.py "<TOPIC_DIR>/video/renders/preview-01.mp4" --output-dir "<TOPIC_DIR>/video/renders/review-preview-01" --expect-duration 6 --expect-size 1920x1080
 ```
 
 渲染前自动运行 HyperFrames `check`，失败时停止。`draft` 是较低编码质量，保持工程画幅；正式成片使用 `--quality delivery` 并输出到主题的 `video/publish/`。同名成片拒绝覆盖，修改后使用新版本文件名。
 
 媒体检查生成 `probe.json`、`review.json` 和带时间码的 `contact-sheet.png`。有音频要求时增加 `--require-audio`。技术报告检查时长、画幅、像素格式和音轨存在性；视觉与听感保留待审状态，需要实际看画面、播放视频并试听。它不检测全部黑帧、错字、削波或字幕同步问题。
 
-动作和声音可共用关键点表，审片时增加 `--cues "<PROJECT>/cues.json"`。格式为 `{"schemaVersion":1,"fps":30,"events":[{"id":"result-reveal","t":2.4}]}`，`t` 的单位为秒。工具额外抽取每个落点及前后约一帧的画面，报告保留 `cueSamples` 对应关系。关键点须在成片时长内，帧率须与成片一致；每次最多 60 个，长片按段检查。它不自动测量声音与动作的同步误差。
+动作和声音可共用关键点表，审片时增加 `--cues "<PROJECT>/cues.json"`。格式为 `{"schemaVersion":1,"fps":30,"events":[{"id":"result-reveal","t":2.4}]}`，`t` 的单位为秒。工具按显示时间戳找最近帧，再按显示顺序取两侧实际存在的邻帧。报告保留 `cueSamples` 和多页联系表。关键点须在成片时长内。固定帧率片核对所填帧率，可变帧率片按秒查找。每次最多 60 个，长片按段检查。加 `--srt 原片.srt --player` 可[审字幕、跳帧和导出意见](../../docs/video-review.md)。声音与动作的同步仍需试听。
 
 ## 整理镜头与合片
 
-一个 HTML 工程能表达清楚时，继续用 `video.mjs` 直接渲染。三个独立镜头来自录屏、代码动效和既有素材，或预计要单镜重做时，用片单组装：
+一个 HTML 工程能表达清楚时，继续用 `video.mjs` 直接渲染。独立镜头来自录屏、代码动效、三维、绘制、生成或已有素材时，可用片单组装。对连续 PNG、可变帧率或画幅不同的输入，先[整理成统一工作片](../../docs/conform-shot.md)。下列命令在仓库根执行，`cut.mjs` 只需 Node、FFmpeg、FFprobe 和源文件。
 
 ```sh
-node apps/motion-video/scripts/cut.mjs inspect --plan "<TOPIC_DIR>/video/cut.json"
-node apps/motion-video/scripts/cut.mjs cues --plan "<TOPIC_DIR>/video/cut.json" > "<TOPIC_DIR>/video/cut-cues.json"
-node apps/motion-video/scripts/cut.mjs render --plan "<TOPIC_DIR>/video/cut.json" --output "<TOPIC_DIR>/video/renders/cut-01.mp4"
-python3 tools/media_review.py "<TOPIC_DIR>/video/renders/cut-01.mp4" --output-dir "<TOPIC_DIR>/video/review/cut-01" --cues "<TOPIC_DIR>/video/cut-cues.json"
+set -e
+video="<TOPIC_DIR>/video"
+run="$video/renders/cut-01"
+mkdir -p "$video/renders"
+mkdir "$run"
+node apps/motion-video/scripts/cut.mjs inspect --plan "$video/cut.json"
+node apps/motion-video/scripts/cut.mjs cues --plan "$video/cut.json" > "$run/cues.json"
+node apps/motion-video/scripts/cut.mjs render --plan "$video/cut.json" --output "$run/master.mp4"
+python3 tools/media_review.py "$run/master.mp4" --output-dir "$run/review" --cues "$run/cues.json" --player
 ```
 
-最小示例（路径相对片单目录；素材须已存在，目标目录需先创建）：
+每轮换一个 `run` 目录，避免 Shell 重定向覆盖旧的关键点文件。审片报告带有本机路径，保留在本机的渲染目录。
+
+下例的素材已存在，路径相对片单所在目录。
 
 ```json
 {
@@ -76,12 +85,13 @@ python3 tools/media_review.py "<TOPIC_DIR>/video/renders/cut-01.mp4" --output-di
   "width": 1080,
   "height": 1920,
   "shots": [
-    {"id": "proof", "intent": "看清筛选之后留下了什么", "src": "shots/actual-ui.mp4", "origin": "capture", "rights": "自有产品录屏", "evidence": "本地测试场景：选中标签后列表更新", "inFrame": 30, "frames": 96, "cue": 52},
+    {"id": "proof", "intent": "看清筛选之后留下了什么", "src": "shots/actual-ui.mp4", "origin": "capture", "rights": "自有产品录屏", "evidence": "本地测试场景：选中标签后列表更新", "inFrame": 30, "frames": 96, "cue": 52, "question": "还能认出选中的标签和剩下的条目吗？"},
     {"id": "explain", "intent": "复述刚刚发生的变化", "src": "shots/change-map.png", "origin": "program", "rights": "原创示意", "frames": 45}
   ]
 }
 ```
 
+- `origin` 可填 `capture` 实录、`program` 程序、`generated` 生成或 `mixed` 混合合成。仅 `capture` 可带 `evidence`。混合镜头的来源、真实底片和改动画面在源工程分列留存。`question` 选填，随 `cues` 命令写入对应事件。
 - 只支持顺序硬切。片单推导每镜的绝对帧，使用左闭右开区间；`cue` 是从镜头第一帧起算的偏移。时长、节奏和源裁切只在这张片单改。单镜换版不动其他源；片单不是项目文件的替代。
 - 输入画幅必须与目标一致；视频须适用所设固定帧率。要缩放、混合转场、复杂字幕或多轨编辑，先在源镜头、现有 HTML 工程或剪辑软件处理。事实性图表的数据出处另随脚本或源工程保存；生成镜头只能作示意，不做证据。
 - 源视频音轨不直接跟剪；需声音时在片单加 `"master": "audio/master.wav"`，用已经混好的整片 WAV。后续重剪改变总时长时重校时长与声音落点，不静默裁掉叙事。

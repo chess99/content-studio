@@ -6,6 +6,7 @@
 
 | 想完成的内容 | 入口 |
 |---|---|
+| 为一个或多个项目做首批宣传、持续连载与发布后复盘 | [产品宣传与持续运营](skills/product-campaign/SKILL.md) |
 | 只有目标、题材或感觉，需要创意策划与视频方案 | [创意策划](skills/creative-direction/SKILL.md) |
 | 还没确定形式，或要同时做文章、图文和视频 | [内容制作](skills/content-producer/SKILL.md) |
 | 博客、公众号、深度长文 | [长文工作流](skills/longform-workflow/SKILL.md) |
@@ -19,7 +20,12 @@
 
 可以直接描述目标和提供材料，由 Agent 选择对应入口。单项修改沿用原有文件与工程。
 
-创作入口支持三种起点。只有需求时，由创意策划完成受众判断、传播主张和概念；已有概念时，细化叙事与导演设计；已有分镜或镜头要求时，直接制作。你可以从任一层开始，无需先学习专业术语。新视频沿用一条制作主线：先用一个关键镜头试出表达，再给每个镜头选择真实素材、程序动效或按需生成。保留可单镜替换的源工程；完整视频看实际成片，评分仅用于定位问题。
+## 做一支片，再决定下一支
+
+1. **找一个值得看完的问题。** 只有目标时先找观众所处的具体情境。已有脚本、分镜或技术路线，直接从缺的那一步开始。要学热门作品，先分清[看到了什么、为什么值得试](docs/film-direction.md)，再用自己的素材做一次新判断。
+2. **先试最容易看错的几秒。** 让人看见变化，留出看懂结果的时间。[导演设计](skills/creative-direction/references/video-treatment.md)管叙事、节奏与视线。每镜可以选实录、绘制、建模、生成或混用。保留能回到原件的工程。已有剪辑软件能交片，就直接用它。
+3. **交接只看实际需要。** 可用原工程交整片。分开生产时，先对齐剪入剪出状态、声音和时码。需要本地硬切时再把[连续 PNG 或录屏](docs/conform-shot.md)接入片单。任何来源的成片都能直接[按帧审片](docs/video-review.md)，记下看不懂的时刻，改后重看。
+4. **连载从结果开始。** 观众能拿走什么？怎样确认他用得起来？一份真实演示可以留下短片、可保存的判断图或复现样例。按需用[本机复盘清单](docs/campaign-review.md)对照发布后的反馈和具体画面，决定下一集。
 
 ## 工作区与内容
 
@@ -43,6 +49,16 @@ docs/                           模块设计和集成说明
 
 ## 开始使用
 
+手上有一条成片时，从这里开始。在仓库根目录运行，只需 Python 3.10+、FFmpeg 和 FFprobe。把示例路径换成自己的原片和一个新的外部输出目录。
+
+```sh
+python3 tools/media_review.py "/path/to/film.mp4" --output-dir "/path/to/review-01" --player
+```
+
+打开输出的 `review.html`，点「无提示首看」。先看一遍再对照落点，按 N 记意见，关闭前导出。字幕、时码、遮挡预演和播放限制见[本机审片](docs/video-review.md)。审片原始报告含本机路径，留在临时目录或已忽略的 `video/renders/`。还没有内容库时，可先在工作站仓库外用自有目录存放项目。
+
+### 安装制作台与检查工作区
+
 ```sh
 python3 tools/workspace_doctor.py
 ```
@@ -55,7 +71,7 @@ python3 tools/workspace_doctor.py --repair-links
 
 脚本保留真实目录，只修复软链。Windows 需支持 Git 软链检出及创建软链，必要时启用开发者模式。`.agents/skills/` 是发现入口，`.claude/skills` 和 `.catpaw/skills` 复用它。
 
-视频先按[要展示的变化](skills/motion-video-workflow/references/production.md)选择每镜所需的实拍、程序动画与生成素材。已有录音可直接导入。豆包语音 3.0 支持[单段试音](skills/video-audio-workflow/SKILL.md)和[知识工厂逐场配音](skills/video-audio-workflow/references/volcengine.md)。
+视频按[要展示的变化](skills/motion-video-workflow/references/production.md)选择镜头。已有录音可直接导入。豆包语音 3.0 支持[单段试音](skills/video-audio-workflow/SKILL.md)和[知识工厂逐场配音](skills/video-audio-workflow/references/volcengine.md)。
 
 按任务安装应用依赖即可。视频动效与剪辑的快速上手与渲染命令见 [motion-video](apps/motion-video/README.md)；知识视频见 [knowledge-video-factory](apps/knowledge-video-factory/README.md)；公众号排版见 [wx-publisher](apps/wx-publisher/README.md)。
 
@@ -81,7 +97,9 @@ python3 tools/sync_vendor_skills.py hyperframes --locked
 
 ## 常用工具
 
-- `tools/media_review.py`：媒体参数检查、带时间码的联系表，输出到指定外部目录。
+- [`tools/conform_shot.py`](docs/conform-shot.md) 接收连续 PNG 或视频片段，按目标帧数居中留边，输出片单可接收的无声 MP4。
+- [`tools/media_review.py`](docs/video-review.md) 读取实际帧时码、输出分页联系表。加 `--player` 在本地对照字幕、动作和遮挡，导出带时码的审片意见。
+- [`tools/campaign_review.py`](docs/campaign-review.md) 读取计划与累计观测 CSV，按作品和渠道列出下次检查事项与数据缺口。
 - `tools/sfx_catalog.py`：检索带许可与人类反馈的音效候选，或选取已有离线音效；下载时保留来源与声学测量。
 - `tools/video_audio.py`：起音和峰值分析、关键点对位、人声优先混音、双遍响度与 AAC 编码复测。
 - `node apps/motion-video/scripts/video.mjs library serve`：打开镜头与风格参考库；Agent 可通过 `library list --query "搜索" --json` 检索同一批参考。
@@ -98,7 +116,7 @@ python3 tools/sync_vendor_skills.py hyperframes --locked
 ```sh
 python3 tools/workspace_doctor.py
 uv run --python 3.12 --with requests python -m unittest discover -s tests -v
-python3 -m py_compile tools/sync_vendor_skills.py tools/workspace_doctor.py tools/media_review.py
+python3 -m py_compile tools/sync_vendor_skills.py tools/workspace_doctor.py tools/media_review.py tools/review_frames.py tools/review_player.py tools/conform_shot.py tools/campaign_review.py
 npm --prefix apps/motion-video test
 npm --prefix apps/wx-publisher test
 pnpm --dir apps/knowledge-video-factory check:structure

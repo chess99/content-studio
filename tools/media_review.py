@@ -1,16 +1,22 @@
 #!/usr/bin/env python3
-"""生成视频技术报告、单遍 FFmpeg 场景关键帧与带时间码的抽帧联系表；无需在线服务。"""
+"""检查任意来源的成片，生成技术报告、分页联系表和可选的离线审片页。"""
 from __future__ import annotations
 
 import argparse
-from concurrent.futures import ThreadPoolExecutor
-from fractions import Fraction
 import json
 import math
-from pathlib import Path
 import re
 import subprocess
 import tempfile
+from array import array
+from fractions import Fraction
+from pathlib import Path
+
+if __package__:
+    from . import review_frames, review_player
+else:
+    import review_frames
+    import review_player
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -26,16 +32,38 @@ def probe(path: Path) -> dict:
     return json.loads(run(['ffprobe', '-v', 'error', '-show_format', '-show_streams', '-of', 'json', str(path)]))
 
 
+def video_stream(metadata: dict) -> dict | None:
+    """Use the first video stream excluding attached cover art, matching V:0."""
+    return next((s for s in metadata.get('streams', []) if s.get('codec_type') == 'video'
+                 and not s.get('disposition', {}).get('attached_pic')
+                 and not s.get('disposition', {}).get('timed_thumbnails')
+                 and not s.get('disposition', {}).get('still_image')), None)
+
+
+def frame_times(video: Path, *, metadata: dict | None = None) -> review_frames.FrameTimes:
+    """按零基帧号索引，返回相对首帧 PTS 的实际秒数，适用于固定或可变帧率。"""
+    stream = video_stream(metadata if metadata is not None else probe(video))
+    if stream is None:
+        raise ValueError('没有视频流')
+    return review_frames.read_pts(video, stream)
+
+
 def assess(metadata: dict, expected_duration: float | None = None,
-           expected_size: tuple[int, int] | None = None, require_audio: bool = False) -> dict:
-    videos = [s for s in metadata.get('streams', []) if s.get('codec_type') == 'video' and not s.get('disposition', {}).get('attached_pic')]
+           expected_size: tuple[int, int] | None = None, require_audio: bool = False, *,
+           measured_duration: float | None = None) -> dict:
+    video = video_stream(metadata)
     audio = [s for s in metadata.get('streams', []) if s.get('codec_type') == 'audio']
     errors = []
-    if not videos:
+    if video is None:
         return {'ok': False, 'errors': ['没有视频流'], 'visualReview': 'pending', 'listeningReview': 'pending'}
-    video = videos[0]
-    duration = float(video.get('duration') or metadata.get('format', {}).get('duration', 0))
+    try:
+        duration = float(video.get('duration') or metadata.get('format', {}).get('duration', 0))
+    except (TypeError, ValueError):
+        duration = 0
+    if measured_duration is not None:
+        duration = measured_duration
     if not math.isfinite(duration) or duration <= 0:
+        duration = 0
         errors.append('无法读取有效时长')
     if expected_duration is not None and abs(duration - expected_duration) > 0.15:
         errors.append(f'时长 {duration:.3f}s，与预期 {expected_duration}s 不符')
@@ -52,50 +80,36 @@ def assess(metadata: dict, expected_duration: float | None = None,
             'visualReview': 'pending', 'listeningReview': 'pending' if audio else 'not-applicable'}
 
 
-def sample_times(duration: float, count: int) -> list[float]:
-    # Exclude the exact endpoint, which has no frame. Include the first frame.
+def sample_times(duration: float, count: int, *, last_frame: float | None = None) -> list[float]:
+    """没有帧索引时保留原估算方式。审片时以最后一帧的真实时码为末端。"""
+    if count < 2:
+        raise ValueError('至少需要两个取样目标')
+    if last_frame is not None:
+        return [i * last_frame / (count - 1) for i in range(count)]
     end = max(0, duration - min(0.1, duration / 4))
     return [round(i * end / (count - 1), 3) for i in range(count)]
 
 
-# Tiny fixed glyphs keep timestamps portable when FFmpeg lacks libfreetype/drawtext.
-DIGITS = {
-    '0': ['111','101','101','101','111'], '1': ['010','110','010','010','111'],
-    '2': ['111','001','111','100','111'], '3': ['111','001','111','001','111'],
-    '4': ['101','101','111','001','001'], '5': ['111','100','111','001','111'],
-    '6': ['111','100','111','101','111'], '7': ['111','001','010','010','010'],
-    '8': ['111','101','111','101','111'], '9': ['111','101','111','001','111'],
-    '.': ['000','000','000','000','010'], 's': ['000','011','100','011','110'],
-}
-
-
 def timestamp_ppm(second: float, path: Path) -> None:
-    width, height, scale = 480, 30, 3
-    pixels = bytearray(bytes((24, 32, 31)) * width * height)
-    for i, char in enumerate(f'{second:.2f}s'):
-        for y, row in enumerate(DIGITS[char]):
-            for x, bit in enumerate(row):
-                if bit == '1':
-                    for dy in range(scale):
-                        for dx in range(scale):
-                            offset = ((7 + y * scale + dy) * width + 12 + i * 12 + x * scale + dx) * 3
-                            pixels[offset:offset + 3] = bytes((244, 240, 232))
-    path.write_bytes(f'P6\n{width} {height}\n255\n'.encode() + pixels)
+    """保留独立时间标签接口。联系表直接在每格下方写入帧号和时码。"""
+    path.write_bytes(b'P6\n480 30\n255\n' + review_frames.label(second, None, 480, 30))
 
 
-def cue_samples(cues: dict, duration: float, fps: float) -> list[dict]:
-    """Validate a shared cue sheet and sample either side of each intended hit."""
-    if cues.get('schemaVersion') != 1:
+def _events(cues: dict, duration: float, fps: float | None) -> list[dict]:
+    """Check event times without inventing a frame rate for VFR media."""
+    if type(cues.get('schemaVersion')) is not int or cues['schemaVersion'] != 1:
         raise ValueError('cues.schemaVersion 须为 1')
-    declared_fps = cues.get('fps', fps)
-    if (isinstance(declared_fps, bool) or not isinstance(declared_fps, (float, int))
-            or not math.isfinite(declared_fps) or declared_fps <= 0 or abs(declared_fps - fps) > 0.01):
-        raise ValueError('cues.fps 与视频帧率不一致')
+    if 'fps' in cues:
+        rate = cues['fps']
+        if (isinstance(rate, bool) or not isinstance(rate, (float, int))
+                or not math.isfinite(rate) or rate <= 0):
+            raise ValueError('cues.fps 须为正数')
+        if fps is not None and abs(rate - fps) > 0.01:
+            raise ValueError('cues.fps 与视频帧率不一致')
     events = cues.get('events')
     if not isinstance(events, list) or not 1 <= len(events) <= 60:
         raise ValueError('cues.events 须含 1–60 个关键点；长片可按段检查')
     result, ids = [], set()
-    end = max(0, duration - 1 / fps)
     for event in events:
         if not isinstance(event, dict):
             raise ValueError('关键点须为对象')
@@ -106,8 +120,24 @@ def cue_samples(cues: dict, duration: float, fps: float) -> list[dict]:
                 or not math.isfinite(second) or not 0 <= second < duration):
             raise ValueError(f'关键点 {name} 超出视频时长或时间无效')
         ids.add(name)
-        result.append({'id': name, 't': second,
-                       'samples': [round(max(0, min(end, second + offset / fps)), 6) for offset in (-1, 0, 1)]})
+        item = {'id': name, 't': second}
+        if 'question' in event:
+            if not isinstance(event['question'], str) or not event['question'].strip():
+                raise ValueError(f'关键点 {name} 的 question 须为非空文本')
+            item['question'] = event['question'].strip()
+        result.append(item)
+    return result
+
+
+def cue_samples(cues: dict, duration: float, fps: float) -> list[dict]:
+    """Return nominal sample times for callers without an actual frame index."""
+    if isinstance(fps, bool) or not isinstance(fps, (int, float)) or not math.isfinite(fps) or fps <= 0:
+        raise ValueError('fps 须为正数')
+    result = _events(cues, duration, fps)
+    end = max(0, duration - 1 / fps)
+    for item in result:
+        item['samples'] = [round(max(0, min(end, item['t'] + offset / fps)), 6)
+                           for offset in (-1, 0, 1)]
     return result
 
 
@@ -186,42 +216,40 @@ def extract_keyframes(video: Path, output_dir: Path, *, duration: float | None =
         return results
 
 
+def _indices(pts: array, duration: float, count: int, times: list[float] | None = None) -> set[int]:
+    if times is None:
+        times = sample_times(duration, count, last_frame=pts[-1])
+    elif any(not math.isfinite(t) or t < 0 or t >= duration for t in times):
+        raise ValueError('抽帧时码无效或超出视频范围')
+    return {review_frames.nearest(pts, t) for t in times}
+
+
 def contact_sheet(video: Path, output: Path, duration: float, count: int,
                   times: list[float] | None = None) -> list[float]:
-    """构建带时间码的联系表：均匀抽帧走单遍 FFmpeg，任意 cue 时间点走并发抽取。"""
-    if times is None:
-        times = sample_times(duration, count)
-        # Fast single-pass uniform extraction for contact sheet.
-        cols = 3
-        rows = math.ceil(len(times) / cols)
-        fps_expr = f"{len(times)}/{max(duration, 0.1):.6f}"
-        vf = (f"fps={fps_expr},scale=480:270:force_original_aspect_ratio=decrease,"
-              f"pad=480:270:(ow-iw)/2:(oh-ih)/2:color=0x18201f,setsar=1,"
-              f"tile={cols}x{rows}")
-        run(['ffmpeg', '-v', 'error', '-nostdin', '-i', str(video),
-             '-vf', vf, '-frames:v', '1', str(output)])
-        return times
+    """返回实际取样秒数。每页至多 12 张，续页在原文件名后添加 -02、-03 等。"""
+    metadata = probe(video)
+    pts = frame_times(video, metadata=metadata)
+    indices = sorted(_indices(pts, duration, count, times))
+    return review_frames.render(video, output, video_stream(metadata), pts, indices)['samples']
 
-    with tempfile.TemporaryDirectory(prefix='content-studio-frames-') as folder:
-        temporary = Path(folder)
 
-        def render_one(item: tuple[int, float]) -> None:
-            i, second = item
-            label = temporary / f'timestamp_{i:03}.ppm'
-            timestamp_ppm(second, label)
-            vf = ("[0:v:0]scale=480:270:force_original_aspect_ratio=decrease,"
-                  "pad=480:270:(ow-iw)/2:(oh-ih)/2:color=0x18201f,setsar=1[frame];"
-                  "[frame][1:v]vstack=inputs=2[out]")
-            run(['ffmpeg', '-v', 'error', '-nostdin', '-ss', str(second), '-i', str(video),
-                 '-i', str(label), '-filter_complex', vf, '-map', '[out]', '-frames:v', '1',
-                 str(temporary / f'{i:03}.png')])
-
-        with ThreadPoolExecutor(max_workers=4) as pool:
-            list(pool.map(render_one, enumerate(times)))
-
-        run(['ffmpeg', '-v', 'error', '-nostdin', '-framerate', '1', '-i', str(temporary / '%03d.png'),
-             '-vf', f'tile=3x{math.ceil(len(times) / 3)}', '-frames:v', '1', str(output)])
-    return times
+def _cue_frames(cues: dict, report: dict, pts: array) -> list[dict]:
+    # On VFR, avg_frame_rate is not a timeline grid. Validate the declared authoring rate
+    # independently, then look up each event by its actual time and adjacent frame indices.
+    fps = None
+    if report['timing'] == 'cfr' and 'fps' in cues:
+        try:
+            fps = float(Fraction(report['frameRate']))
+            if not math.isfinite(fps) or fps <= 0:
+                raise ValueError()
+        except (ValueError, ZeroDivisionError, TypeError):
+            raise ValueError('无法读取有效视频帧率') from None
+    result = _events(cues, report['duration'], fps)
+    for event in result:
+        hit = review_frames.nearest(pts, event['t'])
+        frames = list(range(max(0, hit - 1), min(len(pts), hit + 2)))
+        event.update(frame=hit, frames=frames, samples=[pts[i] for i in frames])
+    return result
 
 
 def review(video: Path, output: Path, **kwargs) -> dict:
@@ -232,34 +260,70 @@ def review(video: Path, output: Path, **kwargs) -> dict:
         raise ValueError('输出目录已存在，请使用新目录保留上次检查')
     count = kwargs.pop('count', 12)
     cues_path = kwargs.pop('cues_path', None)
+    srt = kwargs.pop('srt', None)
+    player = kwargs.pop('player', False)
     metadata = probe(video)
     report = assess(metadata, **kwargs)
-    times = None
-    if cues_path is not None:
-        if report.get('duration', 0) <= 0:
-            raise ValueError('无法为缺少有效时长的视频检查关键点')
+    pts = array('d')
+    if report.get('duration', 0) > 0:
+        stream = video_stream(metadata)
         try:
-            fps = float(Fraction(report['frameRate']))
-            if not math.isfinite(fps) or fps <= 0:
-                raise ValueError()
-        except (ValueError, ZeroDivisionError, TypeError):
-            raise ValueError('无法读取有效视频帧率') from None
-        cues = json.loads(Path(cues_path).read_text(encoding='utf-8'))
-        if not isinstance(cues, dict):
-            raise ValueError('cues 文件须为 JSON 对象')
-        report['cueSamples'] = cue_samples(cues, report['duration'], fps)
-        report['cueSource'] = str(Path(cues_path).resolve())
-        times = sorted(set(sample_times(report['duration'], count)
-                           + [t for event in report['cueSamples'] for t in event['samples']]))
+            pts = frame_times(video, metadata=metadata)
+            tick = review_frames.time_base(stream)
+            # Display order can differ from the muxer's duration, particularly with VFR,
+            # B-frames, a nonzero first PTS, or an audio track longer than the video.
+            measured = pts[-1] + pts.last_duration
+            if pts.last_duration and abs(measured - report['duration']) > tick / 2:
+                original = report['duration']
+                report = assess(metadata, **kwargs, measured_duration=measured)
+                report['metadataDuration'] = original
+            elif (not pts.last_duration and not stream.get('duration')
+                  and (pts.origin != 0 or len(metadata['streams']) != 1)):
+                # A container may include a leading edit or an audio/subtitle tail.
+                # The last frame's PTS marks its start. It does not tell us its end.
+                raise ValueError('缺少视频流及末帧时长，无法从含起点偏移或多流的容器确认画面终点')
+            elif pts[-1] >= report['duration']:
+                raise ValueError('末帧 PTS 超出视频时长且缺少帧时长')
+            report['frameCount'] = len(pts)
+            report['timing'] = 'vfr' if review_frames.variable_rate(pts, tick) else 'cfr'
+        except (ValueError, RuntimeError) as error:
+            pts = array('d')
+            report['ok'] = False
+            report['errors'].append(f'帧索引失败：{error}')
+    elif cues_path is not None:
+        raise ValueError('无法为缺少有效时长的视频检查关键点')
+    if pts:
+        indices = _indices(pts, report['duration'], count)
+        if cues_path is not None:
+            cues = json.loads(Path(cues_path).read_text(encoding='utf-8'))
+            if not isinstance(cues, dict):
+                raise ValueError('cues 文件须为 JSON 对象')
+            report['cueSamples'] = _cue_frames(cues, report, pts)
+            report['cueSource'] = str(Path(cues_path).resolve())
+            for event in report['cueSamples']:
+                indices.update(event['frames'])
+    captions = []
+    if srt is not None:
+        try:
+            captions, report['subtitles'] = review_player.parse_srt(Path(srt), report.get('duration', 0))
+        except (ValueError, OSError) as error:
+            report['ok'] = False
+            report['errors'].append(f'字幕检查失败：{error}')
+    report['source'] = str(video)
     output.mkdir(parents=True)
     (output / 'probe.json').write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + '\n')
-    if report.get('duration', 0) > 0:
+    if pts:
         try:
-            report['samples'] = contact_sheet(video, output / 'contact-sheet.png', report['duration'], count, times)
-        except RuntimeError as error:
+            report.update(review_frames.render(video, output / 'contact-sheet.png', stream, pts, sorted(indices)))
+        except (ValueError, RuntimeError) as error:
             report['ok'] = False
             report['errors'].append(f'抽帧失败：{error}')
-    report['source'] = str(video)
+        if player:
+            # Browser seeks refer to the earliest media stream, not necessarily the video.
+            origin = float(metadata.get('format', {}).get('start_time') or 0)
+            offset = max(0, pts.origin - origin)
+            report['player'] = review_player.write_player(
+                video, output, report, pts, captions, offset=offset, media_start=origin)
     (output / 'review.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
     return report
 
@@ -273,6 +337,8 @@ def main() -> int:
     parser.add_argument('--require-audio', action='store_true')
     parser.add_argument('--cues', type=Path, help='共享关键点 JSON；额外抽取动作前、落点及动作后画面')
     parser.add_argument('--samples', type=int, default=12, choices=range(3, 31))
+    parser.add_argument('--srt', type=Path, help='核对 UTF-8 SRT 时码，在审片页中切换字幕')
+    parser.add_argument('--player', action='store_true', help='生成本地 review.html，引用原始视频')
     args = parser.parse_args()
     size = None
     if args.expect_size:
@@ -284,8 +350,12 @@ def main() -> int:
             parser.error('--expect-size 须为正整数宽x高，例如 1920x1080')
     if args.expect_duration is not None and (not math.isfinite(args.expect_duration) or args.expect_duration <= 0):
         parser.error('--expect-duration 须为正数')
-    report = review(args.video, args.output_dir, expected_duration=args.expect_duration,
-                    expected_size=size, require_audio=args.require_audio, count=args.samples, cues_path=args.cues)
+    try:
+        report = review(args.video, args.output_dir, expected_duration=args.expect_duration,
+                        expected_size=size, require_audio=args.require_audio, count=args.samples,
+                        cues_path=args.cues, srt=args.srt, player=args.player)
+    except (OSError, RuntimeError, ValueError) as error:
+        parser.error(str(error))
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0 if report['ok'] else 1
 

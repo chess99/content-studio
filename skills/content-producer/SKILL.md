@@ -17,10 +17,13 @@ description: 把一个选题、产品更新或已有内容转成合适的创作�
 
 ## 选择交付
 
+多项目宣传、首发节奏或连载，先用 [产品宣传与持续运营](../product-campaign/SKILL.md) 排出第一批、每一条能验证的事和下一步。用户已经指定一条片子、文章或局部改稿，直接做这一条。正式的跨项目计划按内容库规则与主题分开，研究目录只按明确范围取用。
+
 用户只给目标或感觉，尚无主张和创意时，先用 `skills/creative-direction/SKILL.md` 形成方案，再回到下面的交付映射。该流程负责把日常语言变成创作判断，用户无需先给专业 brief 或选镜头。已有创意方案直接继承，不重复策划；只改某个成品细节时进入对应制作入口。
 
 | 读者要完成的事 | 首选入口 | 关键判断 |
 |---|---|---|
+| 试一个项目，持续回来解决下一个问题 | `skills/product-campaign/SKILL.md` | 从实测入口选首条，按可归因的试用或复现障碍决定回访 |
 | 理解长论证、复现操作、评估产品 | `skills/longform-workflow/SKILL.md` | 保留证据、细节和可检索性 |
 | 快速浏览若干观点或步骤 | `skills/image-post-workflow/SKILL.md` | 图片之间有明确推进，每张有独立信息任务 |
 | 看清结构、因果或人物经历 | `skills/visual-storytelling/SKILL.md` | 信息图表达关系，漫画表达行动与变化 |
@@ -30,7 +33,7 @@ description: 把一个选题、产品更新或已有内容转成合适的创作�
 | 保存视频、音频或平台图集作为素材 | `skills/media-download/SKILL.md` | 按来源选择工具，核对媒体类型、下载范围与实际文件 |
 | 将已完成的文章放入公众号草稿 | `skills/wechat-publish/SKILL.md` | 用户明确要求创建草稿后执行 |
 
-新做视频先按 [视频制作判断](../motion-video-workflow/references/production.md) 决定各镜的素材和运动。研究创作者时按问题选看作品、公开教学或相关源码。需要验证制作方法时，用自己的素材试拍。
+新做视频先按 [导演设计](../creative-direction/references/video-treatment.md) 定下观众在哪一刻会改主意，再用 [视频制作判断](../motion-video-workflow/references/production.md) 决定各镜的素材和运动。研究创作者时按问题选看作品、公开教学或相关源码。需要验证制作方法时，用自己的素材试拍。
 
 多个交付共用事实与原始素材，各自采用适合媒介的叙事。文章转视频时重新选择能被看见的动作；视频转图文时重新选择有信息价值的静帧。避免逐段搬运和为所有渠道生成相同内容。
 
