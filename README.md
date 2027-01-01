@@ -90,7 +90,7 @@ python3 tools/sync_vendor_skills.py hyperframes --locked
 - `tools/transcribe_video.py` 按需导出本地音视频的转录与字幕。
 - `tools/semantic_timing.mjs`：导入绑定音频版本的词级证据，将字幕和语义关键点解析为秒/帧；见 [口播时间戳](skills/video-audio-workflow/references/speech-timing.md)。
 - `chatgpt-imagegen`：供缺少原生生图能力的环境使用的兼容入口；有原生工具时优先使用原生能力。
-- [media-download](skills/media-download/SKILL.md)：通用音视频调用 yt-dlp，B 站分 P 与抖音视频／图集使用专用脚本。
+- [media-download](skills/media-download/SKILL.md)：通用音视频调用 yt-dlp，微信视频号分享链接、B 站分 P 与抖音视频／图集使用专用脚本。
 
 本地转换、检查和预览可以直接执行。创建平台草稿、公开发布各自遵循明确授权；密钥、登录态和模型缓存不进入 Git。
 

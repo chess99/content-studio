@@ -1,6 +1,6 @@
 ---
 name: media-download
-description: 下载抖音、B 站、YouTube 等平台的视频、音频和图集，或按需提取视频画面文字和口播。用于保存指定媒体、分析参考片和研究创作者。
+description: 下载微信视频号（weixin.qq.com/sph/ 分享链接）、抖音、B 站、YouTube 等平台的视频、音频和图集，或按需提取视频画面文字和口播。用于保存指定媒体、分析参考片和研究创作者。
 ---
 
 # 媒体下载与分析
@@ -14,6 +14,7 @@ description: 下载抖音、B 站、YouTube 等平台的视频、音频和图集
 
 | 来源 / 需求 | 命令与参考 |
 |---|---|
+| 微信视频号普通视频分享链接 | `uv run skills/media-download/scripts/wechat_channels_download.py "<链接>" -o "<OUTPUT_DIR>"`（详见 [视频号下载与登录](references/wechat-channels.md)） |
 | 抖音单作品、图集、分享短链或带 `vid=`/`modal_id=` 的主页链接 | `uv run skills/media-download/scripts/douyin_download.py single "<链接或ID>" -o "<OUTPUT_DIR>"`（详见 [抖音下载](references/douyin.md)） |
 | B 站单稿 / 全部分 P | `uv run skills/media-download/scripts/bilibili_download.py "<链接或BV>" -o "<OUTPUT_DIR>"`（详见 [B 站下载](references/bilibili.md)） |
 | B 站 UP 主页 / YouTube 频道或播放列表枚举 | `yt-dlp --ignore-config --flat-playlist --dump-single-json --playlist-end 30 "<主页或列表链接>"`（详见 [通用下载](references/yt-dlp.md)） |
