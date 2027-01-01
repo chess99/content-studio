@@ -9,9 +9,9 @@ description: 制作或修改知识讲解、产品演示、资讯解读、定制�
 
 ## 把观众要看的事定下来
 
-只有题材或感觉时走 [创意策划](../creative-direction/SKILL.md)；已有概念但缺观看过程时读 [导演设计](../creative-direction/references/video-treatment.md)。一句话定观众看完能理解什么，再找最能证明这句话的动作。先做这个镜头，确认手机画幅、节奏和证据可读，才铺开全片。决定镜头长短的是实际说话、动作和阅读所需时间。
+只有题材或感觉时走 [创意策划](../creative-direction/SKILL.md)；已有概念但缺观看过程时读 [导演设计](../creative-direction/references/video-treatment.md)。一句话定观众看完能理解什么，再找最能证明这句话的动作。决定镜头长短的是实际说话、动作和阅读所需时间。
 
-新做视频按 [视频制作判断](references/production.md) 确定每镜需要的素材和动作。正式工程放在 `TOPIC_DIR/video/`，新建 HTML 工程放在 `video/project/`。
+新做视频或重剪时先读[视频制作判断](references/production.md)。从没看过参考片的观众出发，先试一段能看出前因后果的连续画面，再确定各镜素材和动作。正式工程放在 `TOPIC_DIR/video/`，新建 HTML 工程放在 `video/project/`。
 
 | 画面要做的事 | 首选 | 增强条件 |
 |---|---|---|
@@ -30,5 +30,7 @@ description: 制作或修改知识讲解、产品演示、资讯解读、定制�
 3. 单个 HTML 或 Remotion 工程能完成时直接渲染。多个独立成片需要硬切或单镜替换时，用 [片单合片](../../apps/motion-video/README.md#整理镜头与合片) 记录顺序、帧数和来源。保留可编辑源工程。片单会丢弃各镜原声，需要声音时先用 [视频声音](../video-audio-workflow/SKILL.md) 混出整片 WAV，再指定 master。
 4. 看实片，不只读分镜。检查每个镜头首帧、主动作落点、切点前后一帧与阅读停顿；正常速度完整看一次，在手机视野复查字幕、遮挡、硬切和突跳。有声音时完整试听人声、节奏和混音。保持事实证据与示意画面可区分。参照 [独立审片](../creative-direction/references/creative-review.md)，分析确切时间码与改法，修复后只重做受影响的镜头并复测全片。
 5. 用 `tools/media_review.py` 核对解码、时长、尺寸，在临时目录生成检查报告和联系表，用完清理。报告把技术检查、实际观看/试听、真人设备验证分别说明。成片及按需封面、字幕和文案进 `video/publish/`；源文件、素材许可和模型生成记录随工程留存。平台声明取决于实际素材和渠道规则，未调用视频模型也可能含 AI 配音或合成图。不在未授权时创建平台草稿或公开发布。
+
+交付成片或收到后续反馈时，按[何时更新视频工作流](../creative-direction/references/creative-review.md#何时更新视频工作流)判断是否有值得复用的新经验。没有就不记。
 
 文案按 [直接表达](../content-producer/references/direct-expression.md) 复查。选型依据与研究出处见 [视频技术选型](../../docs/video-engine-selection.md)。

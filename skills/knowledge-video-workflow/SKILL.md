@@ -49,6 +49,8 @@ VIDEO_DIR = TOPIC_DIR/video/
 9. 平台需要独立封面时，根据内容选择最强成片关键帧、真实素材、图片模型或混合制作。封面必须交付主题与点击理由，不套固定品牌模板，不添加无信息编号。
 10. 将最终封面、字幕、标题、平台文案、来源说明和视频放入 `video/publish/`；不自动上传平台。
 
+交付成片或收到后续反馈时，按[何时更新视频工作流](../creative-direction/references/creative-review.md#何时更新视频工作流)判断是否有值得复用的新经验。没有就不记。
+
 ## 引擎命令
 
 声音设计与混音按 `skills/video-audio-workflow/SKILL.md` 执行。`render-project.mjs` 默认进行双遍响度处理并复测最终 AAC；项目有 `audio-plan.json` 时接入配乐、音效和环境层，同时保留原渲染人声。计划时长与 fps 必须匹配准备后的时间线，正式渲染前的人工确认继续适用。
